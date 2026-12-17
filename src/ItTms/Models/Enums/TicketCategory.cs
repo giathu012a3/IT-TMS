@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ItTms.Models.Enums;
 
 /// <summary>
@@ -5,9 +7,18 @@ namespace ItTms.Models.Enums;
 /// </summary>
 public enum TicketCategory
 {
-    Hardware = 1,   // Phần cứng
-    Software = 2,   // Phần mềm
-    Network = 3,    // Mạng & Kết nối
-    Account = 4,    // Tài khoản & Phân quyền
-    Other = 5       // Khác
+    [Display(Name = "Phần cứng")]
+    Hardware = 1,
+
+    [Display(Name = "Phần mềm")]
+    Software = 2,
+
+    [Display(Name = "Mạng")]
+    Network = 3,
+
+    [Display(Name = "Tài khoản")]
+    Account = 4,
+
+    [Display(Name = "Khác")]
+    Other = 5
 }

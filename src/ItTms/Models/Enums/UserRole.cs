@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ItTms.Models.Enums;
 
 /// <summary>
@@ -5,8 +7,15 @@ namespace ItTms.Models.Enums;
 /// </summary>
 public enum UserRole
 {
+    [Display(Name = "Người dùng")]
     User = 1,
+
+    [Display(Name = "Kỹ thuật viên")]
     Staff = 2,
+
+    [Display(Name = "Trưởng nhóm")]
     Leader = 3,
+
+    [Display(Name = "Quản trị viên")]
     Admin = 4
 }

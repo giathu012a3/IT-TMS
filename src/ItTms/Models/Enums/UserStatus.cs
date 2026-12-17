@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ItTms.Models.Enums;
 
 /// <summary>
@@ -5,6 +7,9 @@ namespace ItTms.Models.Enums;
 /// </summary>
 public enum UserStatus
 {
+    [Display(Name = "Đang hoạt động")]
     Active = 1,
+
+    [Display(Name = "Đã khóa")]
     Inactive = 2
 }

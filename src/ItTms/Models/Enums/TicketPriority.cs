@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ItTms.Models.Enums;
 
 /// <summary>
@@ -5,8 +7,15 @@ namespace ItTms.Models.Enums;
 /// </summary>
 public enum TicketPriority
 {
-    Low = 1,        // SLA: 72 giờ
-    Medium = 2,     // SLA: 24 giờ (Mặc định)
-    High = 3,       // SLA: 4 giờ
-    Critical = 4    // SLA: 1 giờ
+    [Display(Name = "Thấp")]
+    Low = 1,
+
+    [Display(Name = "Trung bình")]
+    Medium = 2,
+
+    [Display(Name = "Cao")]
+    High = 3,
+
+    [Display(Name = "Khẩn cấp")]
+    Critical = 4
 }
