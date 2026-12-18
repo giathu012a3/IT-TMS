@@ -1,12 +1,7 @@
-
-
-
-
 namespace ItTms.Models.States;
 
 /// <summary>
 /// Trạng thái Đã phân công (StatusId = 2): Ticket đã được giao cho kỹ thuật viên.
-/// Cho phép bắt đầu xử lý (StartProgress) hoặc điều chuyển kỹ thuật viên khác (Assign/Reassign).
 /// </summary>
 public sealed class AssignedState : TicketStateBase
 {
@@ -18,7 +13,6 @@ public sealed class AssignedState : TicketStateBase
     public override bool CanComment => true;
 
     public override Result Assign(User staff, User? leader = null) => Reassign(staff, leader);
-
     public override Result Assign(int staffId, int leaderId) => Reassign(staffId, leaderId);
 
     public override Result Reassign(User staff, User? leader = null)
@@ -53,7 +47,31 @@ public sealed class AssignedState : TicketStateBase
         if (Ticket.AssignedToId.HasValue && Ticket.AssignedToId.Value != staffId)
             return Result.Failure(TicketErrors.UnauthorizedStaff);
 
-        Ticket.TransitionTo(new InProgressState(Ticket), staffId);
+        var now = DateTime.UtcNow;
+        Ticket.RecordFirstResponse(now);
+        Ticket.TransitionTo(new InProgressState(Ticket), staffId, now);
+        return Result.Success();
+    }
+
+    public override Result Escalate(string reason, int staffId)
+    {
+        if (Ticket.AssignedToId.HasValue && Ticket.AssignedToId.Value != staffId)
+            return Result.Failure(TicketErrors.UnauthorizedStaff);
+
+        if (string.IsNullOrWhiteSpace(reason))
+            return Result.Failure(TicketErrors.EscalationReasonRequired);
+
+        var now = DateTime.UtcNow;
+        var trimmed = reason.Trim();
+        Ticket.RecordFirstResponse(now);
+        Ticket.IsEscalated = true;
+        Ticket.EscalationReason = trimmed;
+        Ticket.EscalatedAt = now;
+        Ticket.EscalatedById = staffId;
+        Ticket.AssignedToId = null;
+
+        Ticket.TransitionTo(new NewState(Ticket), staffId, now);
+        Ticket.AddDomainEvent(new TicketEscalatedEvent(Ticket.Id, trimmed, staffId, now));
         return Result.Success();
     }
 }

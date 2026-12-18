@@ -1,11 +1,7 @@
-
-
-
 namespace ItTms.Models.States;
 
 /// <summary>
-/// Lớp cơ sở trừu tượng cho tất cả các trạng thái cụ thể của Ticket.
-/// Áp dụng mẫu Fail-Closed: Mọi hành vi mặc định đều bị từ chối trừ khi được ghi đè hợp lệ.
+/// Lớp cơ sở Fail-Closed cho các trạng thái của Ticket.
 /// </summary>
 public abstract class TicketStateBase : ITicketState
 {
@@ -19,10 +15,6 @@ public abstract class TicketStateBase : ITicketState
     public abstract int StatusId { get; }
     public abstract string Name { get; }
     public abstract string DisplayLabel { get; }
-
-    /// <summary>
-    /// Mặc định cho phép bình luận, các trạng thái Resolved, Closed, Rejected sẽ ghi đè trả về false.
-    /// </summary>
     public virtual bool CanComment => true;
 
     public virtual Result Assign(User staff, User? leader = null) =>
@@ -49,6 +41,12 @@ public abstract class TicketStateBase : ITicketState
     public virtual Result HoldForInfo(string reason, int staffId) =>
         Result.Failure(TicketErrors.InvalidTransition(Name, nameof(HoldForInfo)));
 
+    public virtual Result Escalate(string reason, int staffId) =>
+        Result.Failure(TicketErrors.InvalidTransition(Name, nameof(Escalate)));
+
+    public virtual Result Resolve(int staffId, ResolutionCode resolutionCode, string resolutionNote) =>
+        Result.Failure(TicketErrors.InvalidTransition(Name, nameof(Resolve)));
+
     public virtual Result Resolve(User? staff = null) =>
         Result.Failure(TicketErrors.InvalidTransition(Name, nameof(Resolve)));
 
@@ -60,6 +58,9 @@ public abstract class TicketStateBase : ITicketState
 
     public virtual Result Close(int userId) =>
         Result.Failure(TicketErrors.InvalidTransition(Name, nameof(Close)));
+
+    public virtual Result AutoClose(DateTime now) =>
+        Result.Failure(TicketErrors.InvalidTransition(Name, nameof(AutoClose)));
 
     public virtual Result Reopen(string reason, User? user = null) =>
         Result.Failure(TicketErrors.InvalidTransition(Name, nameof(Reopen)));
