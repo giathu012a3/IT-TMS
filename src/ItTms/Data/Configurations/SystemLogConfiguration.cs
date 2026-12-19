@@ -34,5 +34,8 @@ public class SystemLogConfiguration : IEntityTypeConfiguration<SystemLog>
         // Covering Index cho nhật ký kiểm toán hệ thống
         builder.HasIndex(l => new { l.CreatedAt, l.Action })
             .HasDatabaseName("IX_SystemLogs_CreatedAt_Action");
+
+        builder.HasIndex(l => l.UserId)
+            .HasDatabaseName("IX_SystemLogs_UserId");
     }
 }

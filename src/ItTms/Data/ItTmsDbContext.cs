@@ -25,6 +25,8 @@ public class ItTmsDbContext : DbContext, IItTmsDbContext
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<SystemLog> SystemLogs => Set<SystemLog>();
+    public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<KnowledgeArticle> KnowledgeArticles => Set<KnowledgeArticle>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {

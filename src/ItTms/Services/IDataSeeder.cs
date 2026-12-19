@@ -3,8 +3,7 @@ namespace ItTms.Services;
 public interface IDataSeeder
 {
     /// <summary>
-    /// Thực thi nạp dữ liệu khởi tạo mặc định cho hệ thống nếu chưa tồn tại.
-    /// Phương thức phải đảm bảo tính Idempotent (chạy nhiều lần không gây lỗi).
+    /// Nạp dữ liệu trạng thái mặc định và tùy chọn dữ liệu mẫu phát triển.
     /// </summary>
-    Task SeedAsync(CancellationToken cancellationToken = default);
+    Task SeedAsync(bool seedSampleData = true, CancellationToken cancellationToken = default);
 }

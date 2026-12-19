@@ -1,4 +1,3 @@
-
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -20,6 +19,24 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
         builder.Property(t => t.Description)
             .IsRequired();
 
+        builder.Property(t => t.Type)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(30)
+            .HasDefaultValue(TicketType.Incident);
+
+        builder.Property(t => t.Impact)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(30)
+            .HasDefaultValue(TicketImpact.Individual);
+
+        builder.Property(t => t.Urgency)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(TicketUrgency.Medium);
+
         builder.Property(t => t.Priority)
             .IsRequired()
             .HasConversion<string>()
@@ -30,21 +47,42 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             .HasConversion<string>()
             .HasMaxLength(50);
 
+        builder.Property(t => t.Location)
+            .HasMaxLength(120);
+
         builder.Property(t => t.RejectionReason)
             .HasMaxLength(500);
 
+        builder.Property(t => t.ResolutionCode)
+            .HasConversion<string>()
+            .HasMaxLength(40);
+
+        builder.Property(t => t.ResolutionNote)
+            .HasMaxLength(2000);
+
+        builder.Property(t => t.IsEscalated)
+            .HasDefaultValue(false);
+
+        builder.Property(t => t.EscalationReason)
+            .HasMaxLength(500);
+
+        builder.Property(t => t.AutoClosed)
+            .HasDefaultValue(false);
+
+        builder.Property(t => t.FirstResponseDueAt).IsRequired();
+        builder.Property(t => t.FirstRespondedAt);
         builder.Property(t => t.DueAt).IsRequired();
+        builder.Property(t => t.SlaPausedAt);
+        builder.Property(t => t.TotalPausedMinutes).HasDefaultValue(0);
         builder.Property(t => t.ResolvedAt);
         builder.Property(t => t.ClosedAt);
         builder.Property(t => t.CreatedAt).IsRequired();
         builder.Property(t => t.UpdatedAt).IsRequired();
 
-        // Optimistic Concurrency Token
         builder.Property(t => t.ConcurrencyToken)
             .IsConcurrencyToken()
             .IsRequired();
 
-        // Foreign Key Relationships
         builder.HasOne(t => t.Creator)
             .WithMany(u => u.CreatedTickets)
             .HasForeignKey(t => t.CreatorId)
@@ -60,21 +98,33 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             .HasForeignKey(t => t.StatusId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Covering & High-Performance Indexes
-        // 1. Phục vụ UC05: lọc theo CreatorId và sắp xếp CreatedAt
+        builder.HasOne(t => t.Asset)
+            .WithMany(a => a.Tickets)
+            .HasForeignKey(t => t.AssetId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         builder.HasIndex(t => new { t.CreatorId, t.CreatedAt })
             .HasDatabaseName("IX_Tickets_CreatorId_CreatedAt");
 
-        // 2. Phục vụ UC13: Hàng đợi xử lý Staff: lọc theo AssignedToId và StatusId
         builder.HasIndex(t => new { t.AssignedToId, t.StatusId })
             .HasDatabaseName("IX_Tickets_AssignedToId_StatusId");
 
-        // 3. Phục vụ UC17: Dashboard & Cảnh báo vi phạm SLA DueAt
         builder.HasIndex(t => new { t.StatusId, t.DueAt })
             .HasDatabaseName("IX_Tickets_StatusId_DueAt");
 
-        // 4. Phục vụ tra cứu đa tiêu chí của Leader/Admin
         builder.HasIndex(t => new { t.StatusId, t.Priority, t.CreatedAt })
             .HasDatabaseName("IX_Tickets_StatusId_Priority_CreatedAt");
+
+        builder.HasIndex(t => t.AssetId)
+            .HasDatabaseName("IX_Tickets_AssetId");
+
+        builder.HasIndex(t => new { t.StatusId, t.ResolvedAt })
+            .HasDatabaseName("IX_Tickets_StatusId_ResolvedAt");
+
+        builder.HasIndex(t => t.CreatedAt)
+            .HasDatabaseName("IX_Tickets_CreatedAt");
+
+        builder.HasIndex(t => new { t.AssignedToId, t.ResolvedAt })
+            .HasDatabaseName("IX_Tickets_AssignedToId_ResolvedAt");
     }
 }

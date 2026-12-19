@@ -44,6 +44,16 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Department)
             .HasMaxLength(100);
 
+        builder.Property(u => u.SecurityStamp)
+            .IsRequired()
+            .HasMaxLength(64)
+            .HasDefaultValueSql("lower(hex(randomblob(16)))");
+
+        builder.Property(u => u.FailedLoginCount)
+            .HasDefaultValue(0);
+
+        builder.Property(u => u.LockoutEnd);
+
         builder.Property(u => u.CreatedAt)
             .IsRequired();
 
@@ -63,5 +73,8 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.HasIndex(u => u.Role)
             .HasDatabaseName("IX_Users_Role");
+
+        builder.HasIndex(u => new { u.Role, u.Status })
+            .HasDatabaseName("IX_Users_Role_Status");
     }
 }
