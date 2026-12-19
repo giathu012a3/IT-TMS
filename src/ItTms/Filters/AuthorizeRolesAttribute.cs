@@ -11,8 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ItTms.Filters;
 
 /// <summary>
-/// Decorator / ActionFilter Pattern: Thực thi kiểm soát truy cập dựa trên vai trò (RBAC) 
-/// và kiểm tra trạng thái kích hoạt tài khoản trong thời gian thực (Bảng 7.2 TC-01 & TC-02).
+/// ActionFilter kiểm soát truy cập theo vai trò và trạng thái tài khoản.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
 public class AuthorizeRolesAttribute : Attribute, IAsyncActionFilter
@@ -59,7 +58,7 @@ public class AuthorizeRolesAttribute : Attribute, IAsyncActionFilter
             return;
         }
 
-        // 3. Kiểm tra trạng thái kích hoạt tài khoản trong thời gian thực từ CSDL (Bảng 7.2 TC-01)
+        // Kiểm tra trạng thái kích hoạt tài khoản trong CSDL
         var db = httpContext.RequestServices.GetRequiredService<IItTmsDbContext>();
         var userEntity = await db.Users.AsNoTracking()
             .Select(u => new { u.Id, u.Status, u.Role, u.Username })
@@ -80,12 +79,12 @@ public class AuthorizeRolesAttribute : Attribute, IAsyncActionFilter
                 // SignOut có thể không có cookie scheme trong ngữ cảnh test đơn lẻ
             }
 
-            // Bảng 7.2 TC-01: Từ chối truy cập và thông báo tài khoản đã bị vô hiệu hóa
+            // Từ chối truy cập khi tài khoản đã bị vô hiệu hóa
             HandleInactiveAccount(context);
             return;
         }
 
-        // 4. Kiểm tra quyền hạn vai trò (Role-Based Access Control - Bảng 7.2 TC-02)
+        // Kiểm tra quyền vai trò
         if (_allowedRoles.Length > 0)
         {
             var userRoleName = userEntity.Role.ToString();
@@ -96,7 +95,7 @@ public class AuthorizeRolesAttribute : Attribute, IAsyncActionFilter
                 logger?.LogWarning("Truy cập trái quyền: User {Username} (Role: {UserRole}) cố truy cập endpoint yêu cầu vai trò [{AllowedRoles}] tại {Path}",
                     userEntity.Username, userRoleName, string.Join(", ", _allowedRoles), httpContext.Request.Path);
 
-                // Bảng 7.2 TC-02: Trả về HTTP 403 Forbidden
+                // Không đủ quyền vai trò -> HTTP 403
                 HandleForbidden(context);
                 return;
             }
@@ -115,7 +114,7 @@ public class AuthorizeRolesAttribute : Attribute, IAsyncActionFilter
         else
         {
             var returnUrl = context.HttpContext.Request.Path + context.HttpContext.Request.QueryString;
-            context.Result = new RedirectToActionResult("Login", "Auth", new { area = "Auth", returnUrl });
+            context.Result = new RedirectToActionResult("Login", "Auth", new { returnUrl });
         }
     }
 
@@ -131,7 +130,7 @@ public class AuthorizeRolesAttribute : Attribute, IAsyncActionFilter
             {
                 controller.TempData["ErrorMessage"] = "Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Quản trị viên hệ thống để được hỗ trợ.";
             }
-            context.Result = new RedirectToActionResult("Login", "Auth", new { area = "Auth" });
+            context.Result = new RedirectToActionResult("Login", "Auth", null);
         }
     }
 
