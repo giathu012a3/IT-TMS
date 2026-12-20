@@ -27,7 +27,7 @@ public class ChangePasswordViewModel
     public string CurrentPassword { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Mật khẩu mới không được để trống.")]
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Mật khẩu phải có độ dài từ {2} đến {1} ký tự.")]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu phải có độ dài từ {2} đến {1} ký tự.")]
     [DataType(DataType.Password)]
     [Display(Name = "Mật khẩu mới")]
     public string NewPassword { get; set; } = string.Empty;

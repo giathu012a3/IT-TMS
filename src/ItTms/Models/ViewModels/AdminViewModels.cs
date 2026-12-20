@@ -20,6 +20,7 @@ public class CreateUserViewModel
 {
     [Required(ErrorMessage = "Tên đăng nhập không được để trống.")]
     [StringLength(80, ErrorMessage = "Tên đăng nhập tối đa 80 ký tự.")]
+    [RegularExpression("^[a-zA-Z0-9._-]{3,80}$", ErrorMessage = "Tên đăng nhập dài 3-80 ký tự, chỉ gồm chữ, số, '.', '_', '-'.")]
     [Display(Name = "Tên đăng nhập")]
     public string Username { get; set; } = string.Empty;
 
@@ -29,7 +30,7 @@ public class CreateUserViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Mật khẩu ban đầu không được để trống.")]
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Mật khẩu tối thiểu 6 ký tự.")]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu tối thiểu 8 ký tự.")]
     [DataType(DataType.Password)]
     [Display(Name = "Mật khẩu")]
     public string Password { get; set; } = string.Empty;
@@ -75,7 +76,7 @@ public class ResetPasswordViewModel
     public int UserId { get; set; }
 
     [Required(ErrorMessage = "Mật khẩu mới không được để trống.")]
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Mật khẩu tối thiểu 6 ký tự.")]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu tối thiểu 8 ký tự.")]
     [DataType(DataType.Password)]
     [Display(Name = "Mật khẩu mới")]
     public string NewPassword { get; set; } = string.Empty;
@@ -90,7 +91,7 @@ public class SystemLogItemViewModel
     public string Details { get; set; } = string.Empty;
     public string? IpAddress { get; set; }
     public DateTime CreatedAt { get; set; }
-    public string FormattedTime => CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss");
+    public string FormattedTime => BusinessHoursSlaCalculator.ToVietnamTime(CreatedAt).ToString("dd/MM/yyyy HH:mm:ss");
 }
 
 public class AuditFilterViewModel

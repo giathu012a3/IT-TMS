@@ -4,20 +4,27 @@ namespace ItTms.Controllers;
 public class StaffController : BaseController
 {
     private readonly ItTmsDbContext _dbContext;
+    private readonly IDateTimeProvider _dateTime;
     private readonly ILogger<StaffController> _logger;
 
     public StaffController(
         ItTmsDbContext dbContext,
+        IDateTimeProvider dateTime,
         ILogger<StaffController> logger)
     {
         _dbContext = dbContext;
+        _dateTime = dateTime;
         _logger = logger;
     }
+
+    private int GetStateActorStaffId(Ticket ticket) =>
+        (User.IsInRole(RoleNames.Leader) || User.IsInRole(RoleNames.Admin)) && ticket.AssignedToId.HasValue
+            ? ticket.AssignedToId.Value
+            : CurrentUserId!.Value;
 
     [HttpGet]
     [Route("/Staff/Dashboard")]
     [Route("/Staff")]
-    [Route("/Staff/Staff/Dashboard")]
     public async Task<IActionResult> Dashboard()
     {
         if (!CurrentUserId.HasValue)
@@ -29,12 +36,17 @@ public class StaffController : BaseController
             .AsNoTracking()
             .Where(t => t.AssignedToId == staffId);
 
-        var assignedCount = await myAssigned.CountAsync(t => t.StatusId == TicketStatus.Assigned);
-        var inProgressCount = await myAssigned.CountAsync(t => t.StatusId == TicketStatus.InProgress);
-        var waitingCount = await myAssigned.CountAsync(t => t.StatusId == TicketStatus.Waiting);
+        var statusCounts = await myAssigned
+            .GroupBy(t => t.StatusId)
+            .Select(g => new { StatusId = g.Key, Count = g.Count() })
+            .ToListAsync();
 
-        var today = DateTime.UtcNow.Date;
-        var resolvedTodayCount = await myAssigned.CountAsync(t => 
+        var assignedCount = statusCounts.Where(x => x.StatusId == TicketStatus.Assigned).Sum(x => x.Count);
+        var inProgressCount = statusCounts.Where(x => x.StatusId == TicketStatus.InProgress).Sum(x => x.Count);
+        var waitingCount = statusCounts.Where(x => x.StatusId == TicketStatus.Waiting).Sum(x => x.Count);
+
+        var today = BusinessHoursSlaCalculator.ToVietnamTime(_dateTime.UtcNow).Date.AddHours(-7);
+        var resolvedTodayCount = await myAssigned.CountAsync(t =>
             (t.StatusId == TicketStatus.Resolved || t.StatusId == TicketStatus.Closed) &&
             t.ResolvedAt >= today);
 
@@ -42,51 +54,17 @@ public class StaffController : BaseController
             .Where(t => t.StatusId == TicketStatus.Assigned || t.StatusId == TicketStatus.InProgress)
             .OrderBy(t => t.DueAt)
             .Take(5)
-            .Select(t => new TicketListItemViewModel
-            {
-                Id = t.Id,
-                Title = t.Title,
-                Priority = t.Priority,
-                Category = t.Category,
-                StatusId = t.StatusId,
-                StatusName = t.Status.Name,
-                StatusLabel = t.Status.Label,
-                StatusColorClass = t.Status.ColorClass,
-                CreatorId = t.CreatorId,
-                CreatorName = t.Creator.FullName,
-                AssignedToId = t.AssignedToId,
-                AssignedToName = t.AssignedTo != null ? t.AssignedTo.FullName : null,
-                CreatedAt = t.CreatedAt,
-                DueAt = t.DueAt,
-                ResolvedAt = t.ResolvedAt
-            })
+            .SelectListItem()
             .ToListAsync();
 
         var activeTickets = await myAssigned
             .Where(t => t.StatusId == TicketStatus.Assigned || t.StatusId == TicketStatus.InProgress || t.StatusId == TicketStatus.Waiting)
             .OrderByDescending(t => t.UpdatedAt)
             .Take(10)
-            .Select(t => new TicketListItemViewModel
-            {
-                Id = t.Id,
-                Title = t.Title,
-                Priority = t.Priority,
-                Category = t.Category,
-                StatusId = t.StatusId,
-                StatusName = t.Status.Name,
-                StatusLabel = t.Status.Label,
-                StatusColorClass = t.Status.ColorClass,
-                CreatorId = t.CreatorId,
-                CreatorName = t.Creator.FullName,
-                AssignedToId = t.AssignedToId,
-                AssignedToName = t.AssignedTo != null ? t.AssignedTo.FullName : null,
-                CreatedAt = t.CreatedAt,
-                DueAt = t.DueAt,
-                ResolvedAt = t.ResolvedAt
-            })
+            .SelectListItem()
             .ToListAsync();
 
-        var vm = new StaffDashboardViewModel
+        return View(new StaffDashboardViewModel
         {
             AssignedCount = assignedCount,
             InProgressCount = inProgressCount,
@@ -94,20 +72,18 @@ public class StaffController : BaseController
             ResolvedTodayCount = resolvedTodayCount,
             UrgentSlaTickets = urgentTickets,
             ActiveTickets = activeTickets
-        };
-
-        return View(vm);
+        });
     }
 
-    // BẢNG 7.2 TC-07: Staff chỉ xem danh sách ticket phân công cho mình (AssignedToId == CurrentUserId)
     [HttpGet]
     [Route("/Staff/Assigned")]
-    [Route("/Staff/Ticket/AssignedQueue")]
-    [Route("/Staff/StaffTicket/Assigned")]
-    public async Task<IActionResult> Assigned(string tab = "active")
+    public async Task<IActionResult> Assigned(string tab = "active", int page = 1)
     {
         if (!CurrentUserId.HasValue)
             return RedirectToAction("Login", "Auth");
+
+        const int pageSize = 20;
+        page = Math.Max(1, page);
 
         var staffId = CurrentUserId.Value;
         var query = _dbContext.Tickets
@@ -117,126 +93,45 @@ public class StaffController : BaseController
         query = tab.ToLowerInvariant() switch
         {
             "resolved" => query.Where(t => t.StatusId == TicketStatus.Resolved),
-            "closed"   => query.Where(t => t.StatusId == TicketStatus.Closed),
-            "all"      => query,
-            _          => query.Where(t => t.StatusId == TicketStatus.Assigned || 
-                                           t.StatusId == TicketStatus.InProgress || 
-                                           t.StatusId == TicketStatus.Waiting)
+            "closed" => query.Where(t => t.StatusId == TicketStatus.Closed),
+            "all" => query,
+            _ => query.Where(t => t.StatusId == TicketStatus.Assigned ||
+                                   t.StatusId == TicketStatus.InProgress ||
+                                   t.StatusId == TicketStatus.Waiting)
         };
+
+        var totalCount = await query.CountAsync();
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        page = Math.Min(page, totalPages);
 
         var tickets = await query
             .OrderBy(t => t.DueAt)
-            .Select(t => new TicketListItemViewModel
-            {
-                Id = t.Id,
-                Title = t.Title,
-                Priority = t.Priority,
-                Category = t.Category,
-                StatusId = t.StatusId,
-                StatusName = t.Status.Name,
-                StatusLabel = t.Status.Label,
-                StatusColorClass = t.Status.ColorClass,
-                CreatorId = t.CreatorId,
-                CreatorName = t.Creator.FullName,
-                AssignedToId = t.AssignedToId,
-                AssignedToName = t.AssignedTo != null ? t.AssignedTo.FullName : null,
-                CreatedAt = t.CreatedAt,
-                DueAt = t.DueAt,
-                ResolvedAt = t.ResolvedAt
-            })
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .SelectListItem()
             .ToListAsync();
 
         ViewBag.ActiveTab = tab;
+        ViewBag.CurrentPage = page;
+        ViewBag.TotalPages = totalPages;
         return View(tickets);
     }
 
     [HttpGet]
     [Route("/Staff/Details/{id}")]
-    [Route("/Staff/StaffTicket/Details/{id}")]
     public async Task<IActionResult> Details(int id)
     {
-        var ticket = await _dbContext.Tickets
-            .Include(t => t.Status)
-            .Include(t => t.Creator)
-            .Include(t => t.AssignedTo)
-            .Include(t => t.Attachments)
-            .Include(t => t.Feedback)
-            .Include(t => t.Comments)
-                .ThenInclude(c => c.User)
-            .FirstOrDefaultAsync(t => t.Id == id);
-
+        var ticket = await _dbContext.Tickets.LoadDetailsTicketAsync(id);
         if (ticket == null)
             return NotFound();
 
         if (ticket.AssignedToId != CurrentUserId!.Value && !User.IsInRole(RoleNames.Leader) && !User.IsInRole(RoleNames.Admin))
         {
-            _logger.LogWarning("BOLA Violation Blocked: Staff {UserId} cố truy cập Ticket {TicketId} của Staff khác", CurrentUserId, id);
+            _logger.LogWarning("Truy cập trái phép Ticket #{TicketId} bởi Staff #{UserId}", id, CurrentUserId);
             return Forbid();
         }
 
-        var comments = ticket.Comments
-            .OrderBy(c => c.CreatedAt)
-            .Select(c => new CommentItemViewModel
-            {
-                Id = c.Id,
-                UserId = c.UserId,
-                AuthorName = c.User.FullName,
-                AuthorRole = c.User.Role.ToString(),
-                Content = c.Content,
-                IsInternal = c.IsInternal,
-                CreatedAt = c.CreatedAt
-            })
-            .ToList();
-
-        var attachments = ticket.Attachments
-            .OrderByDescending(a => a.CreatedAt)
-            .Select(a => new AttachmentItemViewModel
-            {
-                Id = a.Id,
-                FileName = a.FileName,
-                OriginalFileName = a.OriginalFileName,
-                ContentType = a.ContentType,
-                FileSize = a.FileSize,
-                CreatedAt = a.CreatedAt
-            })
-            .ToList();
-
-        var model = new TicketDetailsViewModel
-        {
-            Id = ticket.Id,
-            Title = ticket.Title,
-            Description = ticket.Description,
-            Priority = ticket.Priority,
-            Category = ticket.Category,
-            StatusId = ticket.StatusId,
-            StatusName = ticket.Status.Name,
-            StatusLabel = ticket.Status.Label,
-            StatusColorClass = ticket.Status.ColorClass,
-            CanComment = ticket.CanComment(),
-            CreatorId = ticket.CreatorId,
-            CreatorName = ticket.Creator.FullName,
-            CreatorEmail = ticket.Creator.Email,
-            CreatorDepartment = ticket.Creator.Department,
-            AssignedToId = ticket.AssignedToId,
-            AssignedToName = ticket.AssignedTo?.FullName,
-            AssignedToEmail = ticket.AssignedTo?.Email,
-            CreatedAt = ticket.CreatedAt,
-            DueAt = ticket.DueAt,
-            ResolvedAt = ticket.ResolvedAt,
-            ClosedAt = ticket.ClosedAt,
-            RejectionReason = ticket.RejectionReason,
-            Comments = comments,
-            Attachments = attachments,
-            Feedback = ticket.Feedback != null ? new FeedbackItemViewModel
-            {
-                Id = ticket.Feedback.Id,
-                Rating = ticket.Feedback.Rating,
-                Comment = ticket.Feedback.Comment,
-                CreatedAt = ticket.Feedback.CreatedAt
-            } : null
-        };
-
-        return View(model);
+        return View(ticket.ToDetailsViewModel(includeInternalComments: true));
     }
 
     [HttpPost]
@@ -252,7 +147,7 @@ public class StaffController : BaseController
         if (ticket.AssignedToId != CurrentUserId!.Value && !User.IsInRole(RoleNames.Leader) && !User.IsInRole(RoleNames.Admin))
             return Forbid();
 
-        var result = ticket.StartProgress(CurrentUserId.Value);
+        var result = ticket.StartProgress(GetStateActorStaffId(ticket));
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error.Description;
@@ -261,7 +156,7 @@ public class StaffController : BaseController
 
         var log = SystemLog.Create(
             action: "Ticket InProgress",
-            details: $"Staff #{CurrentUserId.Value} bắt đầu xử lý ticket #{ticket.Id}",
+            details: $"Nhân sự #{CurrentUserId.Value} bắt đầu xử lý yêu cầu #{ticket.Id}",
             userId: CurrentUserId.Value,
             ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString()
         );
@@ -286,7 +181,7 @@ public class StaffController : BaseController
         if (ticket.AssignedToId != CurrentUserId!.Value && !User.IsInRole(RoleNames.Leader) && !User.IsInRole(RoleNames.Admin))
             return Forbid();
 
-        var result = ticket.HoldForInfo(reason);
+        var result = ticket.HoldForInfo(reason, GetStateActorStaffId(ticket));
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error.Description;
@@ -295,7 +190,7 @@ public class StaffController : BaseController
 
         var log = SystemLog.Create(
             action: "Ticket Waiting",
-            details: $"Ticket #{ticket.Id} chuyển sang Chờ thông tin: {reason}",
+            details: $"Yêu cầu #{ticket.Id} tạm dừng SLA chờ phản hồi: {reason}",
             userId: CurrentUserId.Value,
             ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString()
         );
@@ -303,13 +198,13 @@ public class StaffController : BaseController
 
         await _dbContext.SaveChangesAsync();
 
-        TempData["SuccessMessage"] = "Đã cập nhật trạng thái Chờ thông tin phản hồi.";
+        TempData["SuccessMessage"] = "Đã tạm dừng đồng hồ SLA, chờ người gửi phản hồi.";
         return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Resolve(int id)
+    public async Task<IActionResult> Escalate(int id, string reason)
     {
         var ticket = await _dbContext.Tickets
             .Include(t => t.Status)
@@ -320,7 +215,33 @@ public class StaffController : BaseController
         if (ticket.AssignedToId != CurrentUserId!.Value && !User.IsInRole(RoleNames.Leader) && !User.IsInRole(RoleNames.Admin))
             return Forbid();
 
-        var result = ticket.Resolve(CurrentUserId.Value);
+        var result = ticket.Escalate(reason, GetStateActorStaffId(ticket));
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error.Description;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        await _dbContext.SaveChangesAsync();
+
+        TempData["SuccessMessage"] = $"Đã chuyển cấp yêu cầu #{ticket.Id} về hàng đợi trưởng nhóm IT.";
+        return RedirectToAction(nameof(Assigned));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Resolve(int id, ResolutionCode resolutionCode, string resolutionNote)
+    {
+        var ticket = await _dbContext.Tickets
+            .Include(t => t.Status)
+            .FirstOrDefaultAsync(t => t.Id == id);
+
+        if (ticket == null) return NotFound();
+
+        if (ticket.AssignedToId != CurrentUserId!.Value && !User.IsInRole(RoleNames.Leader) && !User.IsInRole(RoleNames.Admin))
+            return Forbid();
+
+        var result = ticket.Resolve(GetStateActorStaffId(ticket), resolutionCode, resolutionNote);
         if (result.IsFailure)
         {
             TempData["ErrorMessage"] = result.Error.Description;
@@ -329,7 +250,7 @@ public class StaffController : BaseController
 
         var log = SystemLog.Create(
             action: "Ticket Resolved",
-            details: $"Staff #{CurrentUserId.Value} đã giải quyết thành công ticket #{ticket.Id}",
+            details: $"Nhân sự #{CurrentUserId.Value} hoàn tất yêu cầu #{ticket.Id} ({resolutionCode}): {resolutionNote}",
             userId: CurrentUserId.Value,
             ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString()
         );
@@ -337,7 +258,7 @@ public class StaffController : BaseController
 
         await _dbContext.SaveChangesAsync();
 
-        TempData["SuccessMessage"] = "Đã đánh dấu yêu cầu là Đã giải quyết thành công!";
+        TempData["SuccessMessage"] = "Đã hoàn tất xử lý và lưu hướng khắc phục.";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -363,111 +284,65 @@ public class StaffController : BaseController
 
         if (!ticket.CanComment())
         {
-            var msg = "Ticket đã hoàn tất hoặc bị từ chối, không thể thêm bình luận.";
+            var msg = "Yêu cầu đã hoàn tất hoặc bị từ chối, không thể thêm bình luận.";
             if (IsAjaxRequest) return BadRequest(new { message = msg });
             TempData["ErrorMessage"] = msg;
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        var commentResult = Comment.Create(ticket.Id, CurrentUserId.Value, content, isInternal);
-        if (commentResult.IsFailure)
+        if (!isInternal)
         {
-            if (IsAjaxRequest) return BadRequest(new { message = commentResult.Error.Description });
-            TempData["ErrorMessage"] = commentResult.Error.Description;
+            ticket.RecordFirstResponse(_dateTime.UtcNow);
+        }
+
+        var saveResult = await TicketQueryExtensions.SaveCommentAsync(
+            _dbContext, ticket, CurrentUserId.Value, CurrentUserRole, User.Identity?.Name, content, isInternal);
+
+        if (saveResult.IsFailure)
+        {
+            if (IsAjaxRequest) return BadRequest(new { message = saveResult.Error.Description });
+            TempData["ErrorMessage"] = saveResult.Error.Description;
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        var comment = commentResult.Value;
-        ticket.Comments.Add(comment);
-        await _dbContext.Comments.AddAsync(comment);
-        await _dbContext.SaveChangesAsync();
-
-        ticket.AddDomainEvent(new CommentAddedEvent(
-            comment.Id,
-            ticket.Id,
-            CurrentUserId.Value,
-            comment.Content,
-            comment.IsInternal,
-            comment.CreatedAt));
-
-        await _dbContext.SaveChangesAsync();
-
         if (IsAjaxRequest)
         {
-            var author = await _dbContext.Users.AsNoTracking()
-                .Where(u => u.Id == CurrentUserId.Value)
-                .Select(u => new { u.FullName, u.Role })
-                .FirstOrDefaultAsync();
-
-            var authorName = author?.FullName ?? User.Identity?.Name ?? "Kỹ thuật viên";
-            var authorRole = author?.Role.ToString() ?? CurrentUserRole ?? "Staff";
-
-            var commentDto = new
-            {
-                id = comment.Id,
-                ticketId = ticket.Id,
-                authorId = CurrentUserId.Value,
-                authorUserId = CurrentUserId.Value,
-                authorName,
-                authorRole,
-                content = comment.Content,
-                createdAt = comment.CreatedAt,
-                isInternal = comment.IsInternal,
-                formattedTime = "Vừa xong"
-            };
-
-            return Ok(new
-            {
-                success = true,
-                message = isInternal ? "Ghi chú nội bộ đã được lưu." : "Bình luận đã gửi thành công.",
-                comment = commentDto
-            });
+            return Ok(new { success = true, message = isInternal ? "Đã lưu ghi chú nội bộ." : "Đã gửi phản hồi.", comment = saveResult.Value });
         }
 
-        TempData["SuccessMessage"] = isInternal ? "Đã lưu ghi chú nội bộ." : "Bình luận đã được gửi.";
+        TempData["SuccessMessage"] = isInternal ? "Đã lưu ghi chú nội bộ." : "Đã gửi phản hồi.";
         return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpGet]
     [Route("/Staff/History")]
-    [Route("/Staff/Ticket/History")]
-    [Route("/Staff/StaffTicket/History")]
-    public async Task<IActionResult> History()
+    public async Task<IActionResult> History(int page = 1)
     {
         if (!CurrentUserId.HasValue)
             return RedirectToAction("Login", "Auth");
 
-        var staffId = CurrentUserId.Value;
+        const int pageSize = 20;
+        page = Math.Max(1, page);
 
-        var tickets = await _dbContext.Tickets
+        var staffId = CurrentUserId.Value;
+        var query = _dbContext.Tickets
             .AsNoTracking()
-            .Include(t => t.Status)
-            .Include(t => t.Creator)
-            .Include(t => t.Feedback)
-            .Where(t => t.AssignedToId == staffId && 
-                       (t.StatusId == TicketStatus.Resolved || t.StatusId == TicketStatus.Closed))
+            .Where(t => t.AssignedToId == staffId &&
+                       (t.StatusId == TicketStatus.Resolved || t.StatusId == TicketStatus.Closed));
+
+        var totalCount = await query.CountAsync();
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        page = Math.Min(page, totalPages);
+
+        var tickets = await query
             .OrderByDescending(t => t.ResolvedAt ?? t.UpdatedAt)
-            .Select(t => new TicketListItemViewModel
-            {
-                Id = t.Id,
-                Title = t.Title,
-                Priority = t.Priority,
-                Category = t.Category,
-                StatusId = t.StatusId,
-                StatusName = t.Status.Name,
-                StatusLabel = t.Status.Label,
-                StatusColorClass = t.Status.ColorClass,
-                CreatorId = t.CreatorId,
-                CreatorName = t.Creator.FullName,
-                AssignedToId = t.AssignedToId,
-                AssignedToName = t.AssignedTo != null ? t.AssignedTo.FullName : null,
-                CreatedAt = t.CreatedAt,
-                DueAt = t.DueAt,
-                ResolvedAt = t.ResolvedAt,
-                FeedbackRating = t.Feedback != null ? t.Feedback.Rating : null
-            })
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .SelectListItem()
             .ToListAsync();
 
+        ViewBag.CurrentPage = page;
+        ViewBag.TotalPages = totalPages;
         return View(tickets);
     }
 }

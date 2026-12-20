@@ -1,5 +1,3 @@
-
-
 namespace ItTms.Models.ViewModels;
 
 public class UserDashboardViewModel
@@ -24,10 +22,12 @@ public class StaffDashboardViewModel
 public class LeaderDashboardViewModel
 {
     public int NewCount { get; set; }
+    public int EscalatedCount { get; set; }
     public int InProgressCount { get; set; }
     public int ResolvedCount { get; set; }
     public int BreachedSlaCount { get; set; }
     public double SlaComplianceRate { get; set; }
+    public double FirstResponseComplianceRate { get; set; }
     public List<StaffWorkloadItemViewModel> StaffWorkloads { get; set; } = [];
     public Dictionary<TicketCategory, int> CategoryDistribution { get; set; } = [];
     public List<TicketListItemViewModel> UrgentTickets { get; set; } = [];

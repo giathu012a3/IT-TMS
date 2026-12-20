@@ -24,15 +24,17 @@ public class AdminController : BaseController
     {
         var totalUsers = await _dbContext.Users.CountAsync();
         var activeUsers = await _dbContext.Users.CountAsync(u => u.Status == UserStatus.Active);
-        var totalTickets = await _dbContext.Tickets.CountAsync();
-        var totalLogs = await _dbContext.SystemLogs.CountAsync();
+        var totalTickets = await _dbContext.Tickets.AsNoTracking().CountAsync();
+        var totalLogs = await _dbContext.SystemLogs.AsNoTracking().CountAsync();
 
         var roleCounts = await _dbContext.Users
+            .AsNoTracking()
             .GroupBy(u => u.Role)
             .Select(g => new { Role = g.Key.ToString(), Count = g.Count() })
             .ToDictionaryAsync(x => x.Role, x => x.Count);
 
         var recentLogs = await _dbContext.SystemLogs
+            .AsNoTracking()
             .Include(l => l.User)
             .OrderByDescending(l => l.CreatedAt)
             .Take(10)
@@ -199,6 +201,22 @@ public class AdminController : BaseController
         var user = await _dbContext.Users.FindAsync(model.Id);
         if (user == null) return NotFound();
 
+        var normalizedEmail = model.Email.Trim().ToLowerInvariant();
+        var duplicateEmail = await _dbContext.Users
+            .AnyAsync(u => u.Id != user.Id && u.Email == normalizedEmail);
+        if (duplicateEmail)
+        {
+            ModelState.AddModelError(nameof(model.Email), "Email này đã thuộc về tài khoản khác.");
+            return View(model);
+        }
+
+        var emailResult = user.UpdateEmail(model.Email);
+        if (emailResult.IsFailure)
+        {
+            ModelState.AddModelError(nameof(model.Email), emailResult.Error.Description);
+            return View(model);
+        }
+
         var profileResult = user.UpdateProfile(model.FullName, model.Department);
         if (profileResult.IsFailure)
         {
@@ -222,15 +240,14 @@ public class AdminController : BaseController
         return RedirectToAction(nameof(Users));
     }
 
-    // BẢNG 7.2 TC-10: Admin kích hoạt/vô hiệu hóa tài khoản khác; CHẶN tự vô hiệu hóa chính mình!
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleActive(int id)
     {
         if (id == CurrentUserId!.Value)
         {
-            _logger.LogWarning("TC-10 Blocked: Admin #{AdminId} cố tình tự vô hiệu hóa tài khoản của chính mình", id);
-            TempData["ErrorMessage"] = "Quản trị viên không thể tự vô hiệu hóa tài khoản của chính mình.";
+            _logger.LogWarning("Admin #{AdminId} cố tự vô hiệu hóa tài khoản của chính mình", id);
+            TempData["ErrorMessage"] = "Quản trị viên không thể tự khóa tài khoản của chính mình.";
             return RedirectToAction(nameof(Users));
         }
 
@@ -246,15 +263,30 @@ public class AdminController : BaseController
                 return RedirectToAction(nameof(Users));
             }
 
+            if (user.Role == UserRole.Staff)
+            {
+                var openTickets = await _dbContext.Tickets
+                    .Where(t => t.AssignedToId == user.Id &&
+                                (t.StatusId == TicketStatus.Assigned ||
+                                 t.StatusId == TicketStatus.InProgress ||
+                                 t.StatusId == TicketStatus.Waiting))
+                    .ToListAsync();
+
+                foreach (var openTicket in openTickets)
+                {
+                    openTicket.UnassignOnStaffDeactivated(CurrentUserId.Value);
+                }
+            }
+
             var log = SystemLog.Create(
                 action: "Admin Deactivated User",
-                details: $"Admin đã vô hiệu hóa tài khoản {user.Username} (ID: {user.Id})",
+                details: $"Đã khóa tài khoản {user.Username} (ID: {user.Id})",
                 userId: CurrentUserId.Value,
                 ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString()
             );
             if (log.IsSuccess) await _dbContext.SystemLogs.AddAsync(log.Value);
 
-            TempData["SuccessMessage"] = $"Đã vô hiệu hóa tài khoản {user.Username}.";
+            TempData["SuccessMessage"] = $"Đã khóa tài khoản {user.Username}.";
         }
         else
         {
@@ -281,7 +313,7 @@ public class AdminController : BaseController
     {
         if (!ModelState.IsValid)
         {
-            TempData["ErrorMessage"] = "Mật khẩu mới không hợp lệ (tối thiểu 6 ký tự).";
+            TempData["ErrorMessage"] = "Mật khẩu mới không hợp lệ (tối thiểu 8 ký tự).";
             return RedirectToAction(nameof(Users));
         }
 
@@ -390,5 +422,30 @@ public class AdminController : BaseController
         };
 
         return View(model);
+    }
+
+    [HttpGet("/Admin/Audit/Details/{id:int}")]
+    public async Task<IActionResult> AuditDetails(int id)
+    {
+        var log = await _dbContext.SystemLogs
+            .AsNoTracking()
+            .Include(l => l.User)
+            .FirstOrDefaultAsync(l => l.Id == id);
+
+        if (log == null)
+        {
+            return NotFound();
+        }
+
+        return Json(new
+        {
+            id = log.Id,
+            createdAt = log.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"),
+            userName = log.User?.Username ?? "Hệ thống",
+            userFullName = log.User?.FullName ?? "Hệ thống",
+            ipAddress = string.IsNullOrWhiteSpace(log.IpAddress) ? "—" : log.IpAddress,
+            action = log.Action,
+            details = log.Details
+        });
     }
 }
