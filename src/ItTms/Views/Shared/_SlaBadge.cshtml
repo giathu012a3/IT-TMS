@@ -2,53 +2,64 @@
 
 @{
     var now = DateTime.UtcNow;
-    var isFinished = Model.StatusId == 5 || Model.StatusId == 6 || Model.StatusId == 7;
-    var isOverdue = !isFinished && now > Model.DueAt;
+    var isPaused = Model.StatusId == TicketStatus.Waiting;
+    var isFinished = Model.StatusId == TicketStatus.Resolved || Model.StatusId == TicketStatus.Closed || Model.StatusId == TicketStatus.Rejected;
+    var isOverdue = !isPaused && !isFinished && now > Model.DueAt;
     var wasBreached = Model.ResolvedAt.HasValue && Model.ResolvedAt.Value > Model.DueAt;
-    var timeRemaining = Model.DueAt - now;
+    var businessRemaining = (!isPaused && !isFinished && !isOverdue)
+        ? BusinessHoursSlaCalculator.Instance.GetBusinessElapsed(now, Model.DueAt)
+        : TimeSpan.Zero;
 }
 
-@if (wasBreached)
+@if (isPaused)
 {
-    <span class="badge bg-danger-subtle" title="Đã hoàn thành nhưng trễ hạn cam kết SLA">
+    <span class="badge bg-secondary-subtle" title="Đồng hồ SLA đang tạm dừng vì chờ người gửi phản hồi">
+        <svg class="bi me-1" width="12" height="12"><use xlink:href="#pause-circle"/></svg>
+        Tạm dừng SLA
+    </span>
+}
+else if (wasBreached)
+{
+    <span class="badge bg-danger-subtle" title="Hoàn thành sau thời hạn SLA">
         <svg class="bi me-1" width="12" height="12"><use xlink:href="#exclamation-triangle-fill"/></svg>
         Trễ hạn SLA
     </span>
 }
 else if (isOverdue)
 {
-    <span class="badge badge-sla-overdue" title="Đã vượt quá hạn cam kết SLA">
+    <span class="badge badge-sla-overdue" title="Đã vượt quá thời hạn SLA">
         <svg class="bi me-1" width="12" height="12"><use xlink:href="#exclamation-triangle-fill"/></svg>
         Quá hạn SLA
     </span>
 }
 else if (!isFinished)
 {
-    @if (timeRemaining.TotalHours < 1)
+    @if (businessRemaining.TotalMinutes < 60)
     {
-        <span class="badge bg-warning-subtle" title="Sắp hết hạn SLA (< 1 giờ)">
+        <span class="badge bg-warning-subtle" title="Thời gian làm việc còn lại đến hạn SLA">
             <svg class="bi me-1" width="12" height="12"><use xlink:href="#clock"/></svg>
-            Còn @Math.Max(1, (int)timeRemaining.TotalMinutes) phút
+            Còn @Math.Max(1, (int)Math.Ceiling(businessRemaining.TotalMinutes)) phút
         </span>
     }
-    else if (timeRemaining.TotalHours < 24)
+    else if (businessRemaining.TotalHours <= 8)
     {
-        <span class="badge bg-secondary-subtle" title="Thời gian SLA còn lại">
+        <span class="badge bg-secondary-subtle" title="Thời gian làm việc còn lại đến hạn SLA">
             <svg class="bi me-1" width="12" height="12"><use xlink:href="#clock"/></svg>
-            Còn @((int)timeRemaining.TotalHours) giờ
+            Còn @Math.Max(1, (int)Math.Ceiling(businessRemaining.TotalHours)) giờ làm việc
         </span>
     }
     else
     {
-        <span class="badge bg-secondary-subtle" title="Thời gian SLA còn lại">
+        var days = Math.Max(1, (int)Math.Ceiling(businessRemaining.TotalHours / 8.0));
+        <span class="badge bg-secondary-subtle" title="Thời gian làm việc còn lại đến hạn SLA">
             <svg class="bi me-1" width="12" height="12"><use xlink:href="#clock"/></svg>
-            Còn @((int)timeRemaining.TotalDays) ngày
+            Còn @days ngày làm việc
         </span>
     }
 }
 else
 {
-    <span class="badge bg-success-subtle" title="Đã hoàn thành đúng hạn cam kết SLA">
+    <span class="badge bg-success-subtle" title="Hoàn thành đúng hạn SLA">
         <svg class="bi me-1" width="12" height="12"><use xlink:href="#check-circle-fill"/></svg>
         Đúng hạn SLA
     </span>

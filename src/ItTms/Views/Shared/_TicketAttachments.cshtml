@@ -1,0 +1,36 @@
+@model List<AttachmentItemViewModel>
+<div class="card mb-4">
+    <div class="card-body p-4">
+        <h5 class="fw-bold mb-3 border-bottom pb-2">
+            <svg class="bi me-2" width="16" height="16"><use xlink:href="#paperclip"/></svg>
+            Tệp đính kèm (@Model.Count)
+        </h5>
+
+        @if (Model.Count == 0)
+        {
+            <p class="text-muted small mb-0">Không có tệp đính kèm.</p>
+        }
+        else
+        {
+            <div class="list-group list-group-flush">
+                @foreach (var att in Model)
+                {
+                    <div class="list-group-item d-flex justify-content-between align-items-center gap-2 px-0">
+                        <div class="d-flex align-items-center min-width-0">
+                            <svg class="bi text-secondary me-2 flex-shrink-0" width="18" height="18"><use xlink:href="#paperclip"/></svg>
+                            <div class="min-width-0">
+                                <div class="fw-semibold small text-break">@att.OriginalFileName</div>
+                                <span class="text-muted" style="font-size: 0.75rem;">
+                                    @att.FileSizeFormatted &bull; @BusinessHoursSlaCalculator.ToVietnamTime(att.CreatedAt).ToString("dd/MM/yyyy HH:mm")
+                                </span>
+                            </div>
+                        </div>
+                        <a asp-controller="Ticket" asp-action="DownloadAttachment" asp-route-id="@att.Id" class="btn btn-sm btn-outline-secondary px-3 flex-shrink-0">
+                            Tải về
+                        </a>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,25 @@
+@{
+    int currentPage = ViewBag.CurrentPage as int? ?? 1;
+    int totalPages = ViewBag.TotalPages as int? ?? 1;
+    string actionName = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
+}
+@if (totalPages > 1)
+{
+    <nav class="d-flex justify-content-between align-items-center px-4 py-3 border-top small" aria-label="Phân trang">
+        <span class="text-muted">Trang @currentPage / @totalPages</span>
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                <a class="page-link" href="@Url.Action(actionName, new { page = currentPage - 1, tab = ViewBag.ActiveTab, keyword = ViewBag.CurrentKeyword, statusId = ViewBag.CurrentStatus, category = ViewBag.CurrentCategory, staffId = ViewBag.CurrentStaff })">&laquo; Trước</a>
+            </li>
+            @for (int p = Math.Max(1, currentPage - 2); p <= Math.Min(totalPages, currentPage + 2); p++)
+            {
+                <li class="page-item @(p == currentPage ? "active" : "")">
+                    <a class="page-link" href="@Url.Action(actionName, new { page = p, tab = ViewBag.ActiveTab, keyword = ViewBag.CurrentKeyword, statusId = ViewBag.CurrentStatus, category = ViewBag.CurrentCategory, staffId = ViewBag.CurrentStaff })">@p</a>
+                </li>
+            }
+            <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                <a class="page-link" href="@Url.Action(actionName, new { page = currentPage + 1, tab = ViewBag.ActiveTab, keyword = ViewBag.CurrentKeyword, statusId = ViewBag.CurrentStatus, category = ViewBag.CurrentCategory, staffId = ViewBag.CurrentStaff })">Sau &raquo;</a>
+            </li>
+        </ul>
+    </nav>
+}

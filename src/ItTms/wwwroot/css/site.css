@@ -77,7 +77,7 @@
   --fs-body: 14px;
   --fs-small: 12.5px;
 
-  --radius-card: 10px;
+  --radius-card: 12px;
   --radius-control: 7px;
 
   /* Bootstrap Variable Alignment */
@@ -343,6 +343,59 @@ header.app-shell-header {
   border-radius: 2px 2px 0 0;
 }
 
+.taskbar-toggler {
+  width: 36px;
+  height: 36px;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--border) !important;
+  background-color: var(--surface) !important;
+  box-shadow: none !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.taskbar-toggler .navbar-toggler-icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 991.98px) {
+  .taskbar-nav {
+    align-items: stretch;
+    width: 100%;
+    gap: 4px;
+    padding: 8px 0;
+  }
+
+  .taskbar-nav .nav-item {
+    width: 100%;
+  }
+
+  .taskbar-nav .nav-link {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0.55rem 0.85rem !important;
+  }
+
+  .taskbar-nav .nav-link.active::after {
+    display: none;
+  }
+
+  .taskbar-actions {
+    width: 100%;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+  }
+
+  .taskbar-actions > .dropdown:last-child {
+    margin-left: auto;
+  }
+}
+
 /* Taskbar Right Controls */
 .taskbar-icon-btn {
   width: 36px;
@@ -448,20 +501,55 @@ header.app-shell-header {
   border: 1px solid var(--border);
 }
 
-.status-dot-live {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: var(--positive);
-  display: inline-block;
+/* ---------- Browser Surfaces, Selection, Scrollbar & Focus ---------- */
+::selection {
+  background-color: var(--accent-soft);
+  color: var(--text);
 }
 
-/* ---------- Cards & Panels (1px Crisp Hairline Separation) ---------- */
+input, textarea, select {
+  caret-color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--control) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--control);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Cards & Panels (Single-Declaration 1px Border, Zero Ghost Shadow) ---------- */
 .card {
   background-color: var(--surface) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius-card) !important;
-  box-shadow: var(--shadow-card) !important;
+  box-shadow: none !important;
 }
 
 .card-header {
@@ -535,7 +623,6 @@ header.app-shell-header {
 .kpi-value.pos { color: var(--positive); }
 .kpi-value.neg { color: var(--negative); }
 .kpi-value.warn { color: var(--warning); }
-.kpi-value.accent { color: var(--text); }
 
 @media (max-width: 900px) {
   .kpis {
@@ -678,13 +765,18 @@ td.ps-4.fw-bold {
 
 .badge.bg-info,
 .badge.bg-info-subtle,
-.badge.bg-info.text-dark,
-.badge.bg-primary,
-.badge.bg-primary-subtle,
-.badge.bg-primary.text-white {
+.badge.bg-info.text-dark {
   background-color: var(--pill-info-bg) !important;
   color: var(--pill-info-ink) !important;
   border-color: var(--pill-info-border) !important;
+}
+
+.badge.bg-primary,
+.badge.bg-primary-subtle,
+.badge.bg-primary.text-white {
+  background-color: var(--subtle) !important;
+  color: var(--text) !important;
+  border-color: var(--border-strong) !important;
 }
 
 .badge.bg-secondary,
@@ -886,48 +978,9 @@ td.ps-4.fw-bold {
 }
 
 .notification-dropdown {
-  width: 350px;
+  width: min(92vw, 350px);
   max-height: 420px;
   overflow-y: auto;
-}
-
-/* ==========================================================================
-   FULL-SCREEN SPLIT-PANE AUTH PORTAL (CARBON ARCHITECTURAL SHOWCASE)
-   ========================================================================== */
-.auth-split-shell {
-  min-height: 100svh;
-  display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
-  background-color: var(--surface);
-}
-
-.auth-showcase-pane {
-  background-color: #09090b;
-  color: #f4f4f5;
-  padding: 3.5rem 4rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  position: relative;
-  overflow: hidden;
-  border-right: 1px solid #27272a;
-}
-
-.auth-showcase-card {
-  background-color: #121215;
-  border: 1px solid #27272a;
-  border-radius: 10px;
-  padding: 1.2rem 1.4rem;
-}
-
-.auth-form-pane {
-  background-color: var(--ground);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: 2.5rem 2rem;
-  position: relative;
 }
 
 .auth-form-box {
@@ -940,47 +993,8 @@ td.ps-4.fw-bold {
   padding: 2.25rem;
 }
 
-/* Role Quick-Fill Cards on Login Screen */
-.role-quick-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.quick-fill-btn {
-  display: flex !important;
-  align-items: center;
-  justify-content: space-between;
-  text-align: left;
-  font-weight: 500 !important;
-  font-size: 12.5px !important;
-  border-radius: 7px !important;
-  padding: 0.48rem 0.75rem !important;
-  background-color: var(--raised) !important;
-  color: var(--text) !important;
-  border: 1px solid var(--border) !important;
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-
-.quick-fill-btn:hover,
-.quick-fill-btn.active-cred {
-  background-color: var(--accent-soft) !important;
-  color: var(--accent-ink) !important;
-  border-color: var(--accent-border) !important;
-}
-
-@media (max-width: 992px) {
-  .auth-split-shell {
-    grid-template-columns: 1fr;
-  }
-  .auth-showcase-pane {
-    display: none;
-  }
-}
-
 /* ==========================================================================
-   MULTI-TIER FLOATING CARD BOX NOTIFICATION SYSTEM (LINEAR / ENTERPRISE STACK)
-   High-density, Accessible WCAG AA >= 4.5:1, Hover-Pause 5s Progress Bar
+   MULTI-TIER FLOATING CARD BOX NOTIFICATION SYSTEM
    ========================================================================== */
 .floating-notification-stack {
   position: fixed;
@@ -993,6 +1007,12 @@ td.ps-4.fw-bold {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+@media (max-width: 576px) {
+  .floating-notification-stack {
+    top: 4.25rem;
+  }
 }
 
 .floating-card-box {
@@ -1024,8 +1044,7 @@ td.ps-4.fw-bold {
   }
 }
 
-.floating-card-box.is-dismissing,
-.floating-card-box.toast-closing {
+.floating-card-box.is-dismissing {
   opacity: 0 !important;
   transform: translateY(-8px) scale(0.96) !important;
   max-height: 0 !important;
@@ -1183,56 +1202,318 @@ td.ps-4.fw-bold {
   background-color: var(--accent);
 }
 
-/* Alias Support for .toast-card-* classes */
-.toast-card-container {
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  z-index: 9999 !important;
-  width: 380px;
-  max-width: 90vw;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
+/* Linear SLA Progress Bar (<progress>) */
+progress.sla-progress {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  border: 0;
+  background-color: var(--subtle);
+  overflow: hidden;
 }
-.toast-card-box {
-  pointer-events: auto;
-  position: relative;
-  display: flex;
-  flex-direction: column;
+
+progress.sla-progress::-webkit-progress-bar {
+  background-color: var(--subtle);
+  border-radius: 999px;
+}
+
+progress.sla-progress::-webkit-progress-value {
+  background-color: var(--positive);
+  border-radius: 999px;
+  transition: width 200ms ease;
+}
+
+progress.sla-progress.is-warn::-webkit-progress-value {
+  background-color: var(--warning);
+}
+
+progress.sla-progress.is-breach::-webkit-progress-value {
+  background-color: var(--negative);
+}
+
+progress.sla-progress::-moz-progress-bar {
+  background-color: var(--positive);
+  border-radius: 999px;
+}
+
+/* Command Palette Trigger & Dialog */
+.cmdk-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background-color: var(--raised);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.cmdk-trigger:hover {
+  background-color: var(--subtle);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.cmdk-kbd {
+  font-family: var(--font-code);
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
   background-color: var(--surface);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--border);
-  border-radius: 8px;
+  color: var(--faint);
+}
+
+.cmdk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10500;
+  background-color: rgba(9, 9, 11, 0.52);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+}
+
+.cmdk-backdrop[hidden] {
+  display: none;
+}
+
+.cmdk-dialog {
+  width: min(92vw, 560px);
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
   box-shadow: var(--shadow-float);
   overflow: hidden;
-  margin-bottom: 0.75rem;
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease, max-height 220ms ease, margin 220ms ease, padding 220ms ease;
-  animation: floatingCardSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
-.toast-card-box:hover .toast-card-progress-bar,
-.toast-card-box.is-paused .toast-card-progress-bar {
-  animation-play-state: paused !important;
+
+.cmdk-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
 }
-.toast-card-inner { display: flex; align-items: flex-start; padding: 0.85rem 0.95rem 1rem 0.95rem; gap: 0.75rem; position: relative; }
-.toast-card-icon-box { width: 34px; height: 34px; min-width: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; flex-shrink: 0; }
-.toast-card-content { flex: 1 1 auto; min-width: 0; }
-.toast-card-title { font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); margin-bottom: 2px; line-height: 1.3; }
-.toast-card-message { font-size: 12.5px; color: var(--muted); line-height: 1.45; word-break: break-word; }
-.toast-card-close { background: transparent; border: 0; color: var(--faint); padding: 4px; cursor: pointer; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; transition: color 120ms ease, background-color 120ms ease; flex-shrink: 0; line-height: 1; }
-.toast-card-close:hover { color: var(--text); background-color: var(--subtle); }
-.toast-card-progress { position: absolute; bottom: 0; left: 0; width: 100%; height: 3px; background-color: var(--rule); overflow: hidden; }
-.toast-card-progress-bar { height: 100%; width: 0%; animation: floatingCardProgress 5000ms linear forwards; }
-.toast-card-success { border-left-color: var(--positive); }
-.toast-card-success .toast-card-icon-box { background-color: var(--pill-positive-bg); color: var(--pill-positive-ink); border-color: var(--pill-positive-border); }
-.toast-card-success .toast-card-progress-bar { background-color: var(--positive); }
-.toast-card-error, .toast-card-danger { border-left-color: var(--negative); }
-.toast-card-error .toast-card-icon-box, .toast-card-danger .toast-card-icon-box { background-color: var(--pill-negative-bg); color: var(--pill-negative-ink); border-color: var(--pill-negative-border); }
-.toast-card-error .toast-card-progress-bar, .toast-card-danger .toast-card-progress-bar { background-color: var(--negative); }
-.toast-card-warning { border-left-color: var(--warning); }
-.toast-card-warning .toast-card-icon-box { background-color: var(--pill-warning-bg); color: var(--pill-warning-ink); border-color: var(--pill-warning-border); }
-.toast-card-warning .toast-card-progress-bar { background-color: var(--warning); }
-.toast-card-info { border-left-color: var(--accent); }
-.toast-card-info .toast-card-icon-box { background-color: var(--pill-info-bg); color: var(--pill-info-ink); border-color: var(--pill-info-border); }
-.toast-card-info .toast-card-progress-bar { background-color: var(--accent); }
+
+.cmdk-input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+}
+
+.cmdk-list {
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.cmdk-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
+  padding: 6px 10px 4px;
+}
+
+.cmdk-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  border-radius: 7px;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cmdk-item:hover,
+.cmdk-item.is-active {
+  background-color: var(--subtle);
+}
+
+/* KB Deflection & Operational Boxes (Full border + subtle tint, no 1-sided bars) */
+.kb-suggest-box {
+  background-color: var(--pill-info-bg);
+  border: 1px solid var(--pill-info-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.kb-suggest-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--text);
+  transition: border-color 120ms ease;
+}
+
+.kb-suggest-item:hover {
+  border-color: var(--accent);
+}
+
+.escalation-banner {
+  background-color: var(--pill-warning-bg);
+  color: var(--pill-warning-ink);
+  border: 1px solid var(--pill-warning-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.resolution-box {
+  background-color: var(--pill-positive-bg);
+  color: var(--pill-positive-ink);
+  border: 1px solid var(--pill-positive-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.asset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background-color: var(--raised);
+  border: 1px solid var(--border);
+  font-family: var(--font-code);
+  font-size: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.asset-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.kb-article-body {
+  max-width: 72ch;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+/* ---------- Segmented Controls (qiaomu-ui-learn toggle-group / segmented-control) ---------- */
+.seg-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.seg-option {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  padding: 0.45rem 0.65rem;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.seg-option:hover {
+  color: var(--text);
+  background-color: var(--subtle);
+}
+
+.seg-option.is-active,
+.seg-option[aria-checked="true"] {
+  background-color: var(--primary);
+  color: var(--primary-ink);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+
+.seg-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 576px) {
+  .seg-group {
+    grid-auto-flow: row;
+  }
+}
+
+/* ---------- Structured Empty States (qiaomu-ui-learn empty-state) ---------- */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2.5rem 1.25rem;
+  gap: 0.45rem;
+}
+
+.empty-state-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background-color: var(--raised);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.25rem;
+}
+
+.empty-state-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.empty-state-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 42ch;
+}
+
+.empty-state .btn {
+  margin-top: 0.5rem;
+}
+
+.chat-panel-card {
+  height: clamp(420px, 65vh, 600px);
+}
+
+.min-width-0 {
+  min-width: 0;
+}
+
 

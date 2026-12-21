@@ -151,7 +151,7 @@ document.addEventListener("DOMContentLoaded", function () {
             } finally {
                 if (commentBtn) {
                     commentBtn.disabled = false;
-                    commentBtn.innerHTML = '<svg class="bi me-1" width="16" height="16"><use xlink:href="#send-fill"/></svg> Gửi phản hồi';
+                    commentBtn.innerHTML = '<svg class="bi me-1" width="15" height="15"><use xlink:href="#send-fill"/></svg> Gửi';
                 }
             }
         });

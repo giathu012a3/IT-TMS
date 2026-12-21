@@ -1,0 +1,80 @@
+@model (TicketDetailsViewModel Ticket, string CurrentUserIdStr, bool AllowInternalNote)
+@{
+    var ticket = Model.Ticket;
+    var currentUserIdStr = Model.CurrentUserIdStr;
+    var allowInternalNote = Model.AllowInternalNote;
+}
+<div class="card d-flex flex-column chat-panel-card">
+    <div class="card-header pt-4 px-4 pb-2 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold mb-0">@(allowInternalNote ? "Trao đổi & Ghi chú nội bộ" : "Trao đổi")</h5>
+    </div>
+
+    <div id="comment-stream-list" class="card-body chat-stream-box flex-grow-1 mx-3 my-2 p-3">
+        @if (ticket.Comments.Count == 0)
+        {
+            <div class="text-center text-muted small py-5 empty-comment-placeholder">
+                @(allowInternalNote ? "Chưa có trao đổi hoặc ghi chú kỹ thuật nào." : "Chưa có tin nhắn nào. Nhập nội dung bên dưới để trao đổi với bộ phận IT.")
+            </div>
+        }
+        else
+        {
+            @foreach (var c in ticket.Comments)
+            {
+                var isMe = c.UserId.ToString() == currentUserIdStr;
+                var bubbleClass = c.IsInternal
+                    ? "chat-bubble-internal"
+                    : (isMe ? "chat-bubble-me" : "chat-bubble-other");
+                var alignClass = isMe ? "ms-auto text-end" : "me-auto text-start";
+                var metaAlign = isMe ? "justify-content-end" : "justify-content-start";
+
+                <div class="mb-3 d-flex flex-column @alignClass" style="max-width: 85%;" data-comment-id="@c.Id">
+                    <div class="d-flex flex-wrap align-items-center mb-1 small text-muted @metaAlign">
+                        @if (c.IsInternal)
+                        {
+                            <span class="badge bg-warning me-1">Nội bộ IT</span>
+                        }
+                        <strong>@c.AuthorName</strong>
+                        <span class="badge bg-secondary-subtle ms-1">@EnumDisplayExtensions.ToViRoleLabel(c.AuthorRole)</span>
+                        <span class="ms-2">@c.FormattedTime</span>
+                    </div>
+                    <div class="p-3 rounded-3 @bubbleClass text-start text-break">
+                        @Html.Raw(Html.Encode(c.Content).Replace("\n", "<br/>"))
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    <div class="card-footer p-3">
+        <div id="comment-locked-notice" class="@(ticket.CanComment ? "d-none" : "")">
+            <div class="alert alert-secondary text-center py-2 mb-0 small">
+                <svg class="bi me-1" width="14" height="14"><use xlink:href="#lock-fill"/></svg>
+                Yêu cầu đang ở trạng thái <strong>@ticket.StatusLabel</strong>, khung trao đổi đã khóa.
+            </div>
+        </div>
+
+        @if (ticket.CanComment)
+        {
+            <form id="comment-submit-form" asp-action="AddComment" asp-route-id="@ticket.Id" method="post">
+                @Html.AntiForgeryToken()
+                @if (allowInternalNote)
+                {
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="is-internal-checkbox" name="isInternal" value="true">
+                        <label class="form-check-label small fw-semibold text-warning-emphasis" for="is-internal-checkbox">
+                            <svg class="bi me-1" width="14" height="14"><use xlink:href="#lock-fill"/></svg>
+                            Ghi chú nội bộ (người gửi không thấy)
+                        </label>
+                    </div>
+                }
+                <div class="input-group">
+                    <textarea id="comment-content-input" name="content" class="form-control" rows="2" placeholder="Nhập nội dung... (Enter gửi, Shift+Enter xuống dòng)" required></textarea>
+                    <button type="submit" id="comment-submit-btn" class="btn btn-primary px-3">
+                        <svg class="bi me-1" width="15" height="15"><use xlink:href="#send-fill"/></svg>
+                        Gửi
+                    </button>
+                </div>
+            </form>
+        }
+    </div>
+</div>

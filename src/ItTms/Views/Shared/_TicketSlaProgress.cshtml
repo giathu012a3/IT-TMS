@@ -1,0 +1,18 @@
+@model TicketDetailsViewModel
+@if (Model.StatusId != TicketStatus.Closed && Model.StatusId != TicketStatus.Rejected && Model.StatusId != TicketStatus.Resolved)
+{
+    var slaCalc = BusinessHoursSlaCalculator.Instance;
+    var effectiveNow = Model.IsSlaPaused && Model.SlaPausedAt.HasValue ? Model.SlaPausedAt.Value : DateTime.UtcNow;
+    var totalBusiness = slaCalc.GetBusinessElapsed(Model.CreatedAt, Model.DueAt).TotalMinutes;
+    var elapsedBusiness = slaCalc.GetBusinessElapsed(Model.CreatedAt, effectiveNow).TotalMinutes;
+    var slaPct = totalBusiness > 0 ? Math.Clamp((int)Math.Round(elapsedBusiness / totalBusiness * 100), 5, 100) : 100;
+    var progressClass = Model.IsOverdue ? "is-breach" : (slaPct >= 75 ? "is-warn" : "");
+
+    <div class="mb-3">
+        <div class="d-flex justify-content-between small text-muted mb-1">
+            <span>Tiến độ SLA xử lý @(Model.IsSlaPaused ? "(đang tạm dừng)" : "")</span>
+            <span class="num">Hạn: @BusinessHoursSlaCalculator.ToVietnamTime(Model.DueAt).ToString("dd/MM/yyyy HH:mm")</span>
+        </div>
+        <progress class="sla-progress @progressClass" value="@slaPct" max="100"></progress>
+    </div>
+}
