@@ -5,22 +5,22 @@
 
 <div class="row align-items-center mb-4">
     <div class="col-md-8">
-        <h3 class="fw-bold mb-0">Lịch sử sự cố đã xử lý</h3>
+        <h3 class="fw-bold mb-0">Lịch sử xử lý</h3>
     </div>
 </div>
 
-<div class="card border-0 shadow-sm rounded-4 bg-body">
+<div class="card">
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="table-light small">
+                <thead>
                     <tr>
-                        <th class="ps-4">Mã vé</th>
-                        <th>Tiêu đề sự cố</th>
-                        <th>Người tạo</th>
+                        <th class="ps-4">Mã</th>
+                        <th>Tiêu đề</th>
+                        <th>Người gửi</th>
                         <th>Ưu tiên</th>
-                        <th>Thời gian giải quyết</th>
-                        <th>Đánh giá dịch vụ</th>
+                        <th>Thời điểm xong</th>
+                        <th>Đánh giá</th>
                         <th class="pe-4 text-end">Chi tiết</th>
                     </tr>
                 </thead>
@@ -28,8 +28,15 @@
                     @if (Model.Count == 0)
                     {
                         <tr>
-                            <td colspan="7" class="text-center py-5 text-muted">
-                                Chưa có sự cố nào được giải quyết trong lịch sử.
+                            <td colspan="7" class="p-0 border-0">
+                                <section role="status" class="empty-state">
+                                    <span class="empty-state-icon">
+                                        <svg class="bi" width="20" height="20"><use xlink:href="#clock"/></svg>
+                                    </span>
+                                    <h6 class="empty-state-title">Chưa có yêu cầu nào trong lịch sử</h6>
+                                    <p class="empty-state-desc">Các yêu cầu bạn đã hoàn tất xử lý sẽ hiển thị tại đây.</p>
+                                    <a asp-action="Assigned" class="btn btn-sm btn-outline-secondary">Xem việc của tôi</a>
+                                </section>
                             </td>
                         </tr>
                     }
@@ -46,18 +53,18 @@
                                 </td>
                                 <td>@ticket.CreatorName</td>
                                 <td>
-                                    <span class="badge @(ticket.Priority == TicketPriority.Critical ? "bg-danger" : ticket.Priority == TicketPriority.High ? "bg-warning" : "bg-secondary-subtle")">
-                                        @ticket.Priority
+                                    <span class="badge @ticket.Priority.ToPriorityBadgeClass()">
+                                        @ticket.Priority.ToViLabel()
                                     </span>
                                 </td>
                                 <td>
                                     @if (ticket.ResolvedAt.HasValue)
                                     {
-                                        <span>@ticket.ResolvedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                                        <span>@BusinessHoursSlaCalculator.ToVietnamTime(ticket.ResolvedAt.Value).ToString("dd/MM/yyyy HH:mm")</span>
                                     }
                                     else
                                     {
-                                        <span class="text-muted">N/A</span>
+                                        <span class="text-muted">—</span>
                                     }
                                 </td>
                                 <td>
@@ -73,7 +80,7 @@
                                     }
                                     else
                                     {
-                                        <span class="badge bg-secondary-subtle text-muted">Chưa đánh giá</span>
+                                        <span class="badge bg-secondary-subtle">Chưa đánh giá</span>
                                     }
                                 </td>
                                 <td class="pe-4 text-end">
@@ -87,5 +94,6 @@
                 </tbody>
             </table>
         </div>
+        @await Html.PartialAsync("_Pagination")
     </div>
 </div>

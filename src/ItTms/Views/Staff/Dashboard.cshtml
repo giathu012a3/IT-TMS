@@ -1,21 +1,20 @@
 @model StaffDashboardViewModel
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = "Tổng quan";
 }
 
 <div class="row align-items-center mb-4">
     <div class="col-md-8">
-        <h3 class="fw-bold mb-0">Dashboard</h3>
+        <h3 class="fw-bold mb-0">Tổng quan công việc</h3>
     </div>
     <div class="col-md-4 text-md-end mt-3 mt-md-0">
-        <a asp-action="Assigned" asp-controller="Staff" class="btn btn-primary rounded-3 shadow-sm">
-            <svg class="bi me-1" width="16" height="16"><use xlink:href="#ticket-perforated"/></svg>
-            Xem Hàng đợi Được giao
+        <a asp-action="Assigned" asp-controller="Staff" class="btn btn-primary">
+            <svg class="bi me-1" width="15" height="15"><use xlink:href="#ticket-perforated"/></svg>
+            Việc của tôi
         </a>
     </div>
 </div>
 
-<!-- DẢI CHỈ SỐ CÔNG VIỆC -->
 <section class="kpis mb-4">
     <div class="kpi">
         <div class="kpi-label">
@@ -34,41 +33,40 @@
     <div class="kpi">
         <div class="kpi-label">
             <span>Chờ phản hồi</span>
-            <svg class="bi" width="18" height="18"><use xlink:href="#clock"/></svg>
+            <svg class="bi" width="18" height="18"><use xlink:href="#pause-circle"/></svg>
         </div>
         <div class="kpi-value">@Model.WaitingCount</div>
     </div>
     <div class="kpi">
         <div class="kpi-label">
-            <span>Hoàn thành hôm nay</span>
+            <span>Xong hôm nay</span>
             <svg class="bi" width="18" height="18"><use xlink:href="#check-circle-fill"/></svg>
         </div>
         <div class="kpi-value pos">@Model.ResolvedTodayCount</div>
     </div>
 </section>
 
-<!-- CANH BÁO KHẨN CẤP SLA -->
 @if (Model.UrgentSlaTickets.Count > 0)
 {
-    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-body border-start border-danger border-4">
-        <div class="card-header bg-transparent border-0 pt-3 px-4 d-flex justify-content-between align-items-center">
+    <div class="card mb-4">
+        <div class="card-header pt-3 px-4 d-flex justify-content-between align-items-center">
             <h5 class="fw-bold mb-0 d-flex align-items-center">
-                <svg class="bi me-2" width="20" height="20"><use xlink:href="#exclamation-triangle-fill"/></svg>
-                Yêu cầu Ưu tiên / Cận hạn SLA cần xử lý ngay
+                <svg class="bi me-2 text-danger" width="18" height="18"><use xlink:href="#exclamation-triangle-fill"/></svg>
+                Cận hạn SLA cần xử lý trước
             </h5>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light small">
+                    <thead>
                         <tr>
-                            <th class="ps-4">Mã số</th>
+                            <th class="ps-4">Mã</th>
                             <th>Tiêu đề</th>
                             <th>Ưu tiên</th>
                             <th>Trạng thái</th>
-                            <th>Người tạo</th>
-                            <th>Hạn cam kết SLA</th>
-                            <th class="pe-4 text-end">Hành động</th>
+                            <th>Người gửi</th>
+                            <th>SLA</th>
+                            <th class="pe-4 text-end">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -76,18 +74,24 @@
                         {
                             <tr>
                                 <td class="ps-4 fw-bold font-monospace text-muted">#@ticket.Id</td>
-                                <td class="fw-semibold">@ticket.Title</td>
+                                <td class="fw-semibold">
+                                    @ticket.Title
+                                    @if (!string.IsNullOrEmpty(ticket.AssetTag))
+                                    {
+                                        <span class="ms-1 badge bg-secondary-subtle">@ticket.AssetTag</span>
+                                    }
+                                </td>
                                 <td>
-                                    <span class="badge @(ticket.Priority == TicketPriority.Critical ? "bg-danger" : ticket.Priority == TicketPriority.High ? "bg-warning" : "bg-secondary-subtle")">
-                                        @ticket.Priority
+                                    <span class="badge @ticket.Priority.ToPriorityBadgeClass()">
+                                        @ticket.Priority.ToViLabel()
                                     </span>
                                 </td>
                                 <td><span class="badge @ticket.StatusColorClass">@ticket.StatusLabel</span></td>
                                 <td>@ticket.CreatorName</td>
                                 <td>@await Html.PartialAsync("_SlaBadge", (ticket.DueAt, ticket.StatusId, ticket.ResolvedAt))</td>
                                 <td class="pe-4 text-end">
-                                    <a asp-action="Details" asp-controller="Staff" asp-route-id="@ticket.Id" class="btn btn-sm btn-danger shadow-sm">
-                                        Xử lý ngay
+                                    <a asp-action="Details" asp-controller="Staff" asp-route-id="@ticket.Id" class="btn btn-sm btn-primary">
+                                        Xử lý
                                     </a>
                                 </td>
                             </tr>
@@ -99,23 +103,22 @@
     </div>
 }
 
-<!-- DANH SÁCH CÔNG VIỆC ĐANG ĐẢM NHIỆM -->
-<div class="card border-0 shadow-sm rounded-4 bg-body">
-    <div class="card-header bg-transparent border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
-        <h5 class="fw-bold mb-0">Danh sách công việc đang đảm nhiệm</h5>
-        <a asp-action="Assigned" asp-controller="Staff" class="small text-decoration-none">Xem toàn bộ &rarr;</a>
+<div class="card">
+    <div class="card-header pt-4 px-4 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold mb-0">Công việc đang đảm nhiệm</h5>
+        <a asp-action="Assigned" asp-controller="Staff" class="small text-decoration-none link-primary">Xem toàn bộ &rarr;</a>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="table-light small">
+                <thead>
                     <tr>
-                        <th class="ps-4">Mã số</th>
+                        <th class="ps-4">Mã</th>
                         <th>Tiêu đề</th>
                         <th>Danh mục</th>
                         <th>Ưu tiên</th>
                         <th>Trạng thái</th>
-                        <th>Hạn SLA</th>
+                        <th>SLA</th>
                         <th class="pe-4 text-end">Thao tác</th>
                     </tr>
                 </thead>
@@ -124,7 +127,7 @@
                     {
                         <tr>
                             <td colspan="7" class="text-center py-4 text-muted">
-                                Hiện không có yêu cầu nào đang chờ xử lý.
+                                Hiện không có yêu cầu nào đang giao cho bạn.
                             </td>
                         </tr>
                     }
@@ -139,17 +142,17 @@
                                         @ticket.Title
                                     </a>
                                 </td>
-                                <td><span class="badge bg-secondary-subtle text-body border">@ticket.Category</span></td>
+                                <td><span class="badge bg-secondary-subtle">@ticket.Category.ToViLabel()</span></td>
                                 <td>
-                                    <span class="badge @(ticket.Priority == TicketPriority.Critical ? "bg-danger" : ticket.Priority == TicketPriority.High ? "bg-warning" : "bg-secondary-subtle")">
-                                        @ticket.Priority
+                                    <span class="badge @ticket.Priority.ToPriorityBadgeClass()">
+                                        @ticket.Priority.ToViLabel()
                                     </span>
                                 </td>
                                 <td><span class="badge @ticket.StatusColorClass">@ticket.StatusLabel</span></td>
                                 <td>@await Html.PartialAsync("_SlaBadge", (ticket.DueAt, ticket.StatusId, ticket.ResolvedAt))</td>
                                 <td class="pe-4 text-end">
                                     <a asp-action="Details" asp-controller="Staff" asp-route-id="@ticket.Id" class="btn btn-sm btn-outline-secondary">
-                                        Tiếp tục xử lý
+                                        Mở
                                     </a>
                                 </td>
                             </tr>

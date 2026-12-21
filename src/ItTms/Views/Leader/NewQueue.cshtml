@@ -1,41 +1,47 @@
 @model List<TicketListItemViewModel>
 @{
-    ViewData["Title"] = "Hàng đợi tiếp nhận";
+    ViewData["Title"] = "Hàng đợi phân công";
     var staffList = ViewBag.StaffList as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
 }
 
 <div class="row align-items-center mb-4">
     <div class="col-md-8">
         <h3 class="fw-bold mb-0 d-flex align-items-center">
-            <svg class="bi me-2 text-muted" width="22" height="22"><use xlink:href="#ticket-perforated"/></svg>
-            Hàng đợi tiếp nhận
+            <svg class="bi me-2 text-muted" width="20" height="20"><use xlink:href="#ticket-perforated"/></svg>
+            Hàng đợi chờ phân công
         </h3>
     </div>
 </div>
 
-<div class="card border-0 shadow-sm rounded-4 bg-body">
+<div class="card">
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="table-light small">
+                <thead>
                     <tr>
-                        <th class="ps-4">Mã số</th>
-                        <th>Tiêu đề sự cố</th>
-                        <th>Người tạo</th>
+                        <th class="ps-4">Mã</th>
+                        <th>Tiêu đề &amp; ngữ cảnh</th>
+                        <th>Người gửi</th>
                         <th>Danh mục</th>
                         <th>Ưu tiên</th>
-                        <th>Thời điểm tạo</th>
-                        <th>Hạn cam kết SLA</th>
-                        <th class="pe-4 text-end">Hành động điều phối</th>
+                        <th>Ngày gửi</th>
+                        <th>SLA</th>
+                        <th class="pe-4 text-end">Điều phối</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (Model.Count == 0)
                     {
                         <tr>
-                            <td colspan="8" class="text-center py-5 text-muted">
-                                <svg class="bi text-success mb-2" width="36" height="36"><use xlink:href="#check-circle-fill"/></svg><br/>
-                                Hiện tại không có yêu cầu nào trong hàng đợi tiếp nhận.
+                            <td colspan="8" class="p-0 border-0">
+                                <section role="status" class="empty-state">
+                                    <span class="empty-state-icon">
+                                        <svg class="bi text-success" width="20" height="20"><use xlink:href="#check-circle-fill"/></svg>
+                                    </span>
+                                    <h6 class="empty-state-title">Hàng đợi hiện đang trống</h6>
+                                    <p class="empty-state-desc">Mọi yêu cầu mới gửi đều đã được phân công cho kỹ thuật viên.</p>
+                                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Xem tất cả yêu cầu</a>
+                                </section>
                             </td>
                         </tr>
                     }
@@ -46,28 +52,42 @@
                             <tr>
                                 <td class="ps-4 fw-bold font-monospace text-muted">#@ticket.Id</td>
                                 <td>
-                                    <a asp-action="Details" asp-route-id="@ticket.Id" class="fw-semibold text-body text-decoration-none">
-                                        @ticket.Title
-                                    </a>
+                                    <div class="d-flex flex-wrap align-items-center gap-1">
+                                        <a asp-action="Details" asp-route-id="@ticket.Id" class="fw-semibold text-body text-decoration-none">
+                                            @ticket.Title
+                                        </a>
+                                        @if (ticket.IsEscalated)
+                                        {
+                                            <span class="badge bg-warning">Chuyển cấp L2</span>
+                                        }
+                                        @if (!string.IsNullOrEmpty(ticket.AssetTag))
+                                        {
+                                            <span class="badge bg-secondary-subtle">@ticket.AssetTag</span>
+                                        }
+                                    </div>
+                                    @if (ticket.IsEscalated && !string.IsNullOrEmpty(ticket.EscalationReason))
+                                    {
+                                        <div class="small text-warning-emphasis mt-1">Lý do chuyển cấp: @ticket.EscalationReason</div>
+                                    }
                                 </td>
                                 <td>@ticket.CreatorName</td>
-                                <td><span class="badge bg-secondary-subtle">@ticket.Category</span></td>
+                                <td><span class="badge bg-secondary-subtle">@ticket.Category.ToViLabel()</span></td>
                                 <td>
-                                    <span class="badge @(ticket.Priority == TicketPriority.Critical ? "bg-danger" : ticket.Priority == TicketPriority.High ? "bg-warning" : "bg-secondary-subtle")">
-                                        @ticket.Priority
+                                    <span class="badge @ticket.Priority.ToPriorityBadgeClass()">
+                                        @ticket.Priority.ToViLabel()
                                     </span>
                                 </td>
-                                <td>@ticket.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="small">@BusinessHoursSlaCalculator.ToVietnamTime(ticket.CreatedAt).ToString("dd/MM/yyyy HH:mm")</td>
                                 <td>@await Html.PartialAsync("_SlaBadge", (ticket.DueAt, ticket.StatusId, ticket.ResolvedAt))</td>
                                 <td class="pe-4 text-end">
                                     <div class="d-flex justify-content-end gap-1">
-                                        <button type="button" class="btn btn-sm btn-primary shadow-sm" 
-                                                data-bs-toggle="modal" data-bs-target="#assignModal" 
+                                        <button type="button" class="btn btn-sm btn-primary"
+                                                data-bs-toggle="modal" data-bs-target="#assignModal"
                                                 data-ticket-id="@ticket.Id" data-ticket-title="@ticket.Title">
                                             Phân công
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-outline-danger" 
-                                                data-bs-toggle="modal" data-bs-target="#rejectModal" 
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                data-bs-toggle="modal" data-bs-target="#rejectModal"
                                                 data-ticket-id="@ticket.Id" data-ticket-title="@ticket.Title">
                                             Từ chối
                                         </button>
@@ -82,71 +102,64 @@
     </div>
 </div>
 
-<!-- MODAL PHÂN CÔNG TICKET (BẢNG 7.2 TC-04) -->
+<!-- MODAL PHÂN CÔNG -->
 <div class="modal fade" id="assignModal" tabindex="-1" aria-labelledby="assignModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-4 border-0 shadow">
+        <div class="modal-content border">
             <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-bold" id="assignModalLabel">Phân công Kỹ thuật viên Tiếp nhận</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 class="modal-title fw-bold" id="assignModalLabel">Giao việc cho kỹ thuật viên</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <form asp-action="Assign" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" id="assignTicketId" name="TicketId" value="" />
                 <div class="modal-body py-4">
                     <p class="small text-muted mb-3">
-                        Giao yêu cầu <strong id="assignTicketTitle" class="text-body">#--</strong> cho kỹ thuật viên phụ trách:
+                        Giao yêu cầu <strong id="assignTicketTitle" class="text-body">#--</strong> cho:
                     </p>
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold">Chọn Kỹ thuật viên (Staff):</label>
-                        <select name="StaffId" class="form-select rounded-3" required>
+                        <label class="form-label small fw-semibold">Kỹ thuật viên phụ trách</label>
+                        <select name="StaffId" class="form-select" required>
                             <option value="">-- Chọn kỹ thuật viên --</option>
                             @foreach (var staff in staffList)
                             {
-                                <option value="@staff.Id">@staff.FullName (Đang làm: @staff.ActiveCount việc)</option>
+                                <option value="@staff.Id">@staff.FullName (Đang mở: @staff.ActiveCount việc)</option>
                             }
                         </select>
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy bỏ</button>
-                    <button type="submit" class="btn btn-primary px-4 fw-semibold">
-                        Xác nhận Giao việc
-                    </button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary px-4">Giao việc</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- MODAL TỪ CHỐI TICKET (BẢNG 7.2 TC-06) -->
+<!-- MODAL TỪ CHỐI -->
 <div class="modal fade" id="rejectModal" tabindex="-1" aria-labelledby="rejectModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-4 border-0 shadow">
+        <div class="modal-content border">
             <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-bold" id="rejectModalLabel">Từ chối Tiếp nhận Yêu cầu</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 class="modal-title fw-bold" id="rejectModalLabel">Từ chối tiếp nhận yêu cầu</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <form asp-action="Reject" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" id="rejectTicketId" name="TicketId" value="" />
                 <div class="modal-body py-4">
-                    <div class="alert alert-warning py-2 small mb-3">
-                        Lưu ý: Chỉ cho phép từ chối các yêu cầu ở trạng thái <strong>Mới tạo (New)</strong>.
-                    </div>
                     <p class="small text-muted mb-2">
                         Từ chối yêu cầu <strong id="rejectTicketTitle" class="text-body">#--</strong>:
                     </p>
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold">Lý do từ chối (Bắt buộc):</label>
-                        <textarea name="Reason" class="form-control rounded-3" rows="3" placeholder="Nhập lý do không tiếp nhận yêu cầu..." required></textarea>
+                        <label class="form-label small fw-semibold">Lý do từ chối (tối thiểu 5 ký tự)</label>
+                        <textarea name="Reason" class="form-control" rows="3" placeholder="Nêu rõ lý do để người gửi biết..." required></textarea>
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy bỏ</button>
-                    <button type="submit" class="btn btn-danger px-4 fw-semibold">
-                        Xác nhận Từ chối
-                    </button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-outline-danger px-4">Từ chối yêu cầu</button>
                 </div>
             </form>
         </div>
@@ -161,10 +174,8 @@
             if (assignModal) {
                 assignModal.addEventListener("show.bs.modal", function (event) {
                     const button = event.relatedTarget;
-                    const ticketId = button.getAttribute("data-ticket-id");
-                    const title = button.getAttribute("data-ticket-title");
-                    document.getElementById("assignTicketId").value = ticketId;
-                    document.getElementById("assignTicketTitle").textContent = "#" + ticketId + " - " + title;
+                    document.getElementById("assignTicketId").value = button.getAttribute("data-ticket-id");
+                    document.getElementById("assignTicketTitle").textContent = "#" + button.getAttribute("data-ticket-id") + " - " + button.getAttribute("data-ticket-title");
                 });
             }
 
@@ -172,10 +183,8 @@
             if (rejectModal) {
                 rejectModal.addEventListener("show.bs.modal", function (event) {
                     const button = event.relatedTarget;
-                    const ticketId = button.getAttribute("data-ticket-id");
-                    const title = button.getAttribute("data-ticket-title");
-                    document.getElementById("rejectTicketId").value = ticketId;
-                    document.getElementById("rejectTicketTitle").textContent = "#" + ticketId + " - " + title;
+                    document.getElementById("rejectTicketId").value = button.getAttribute("data-ticket-id");
+                    document.getElementById("rejectTicketTitle").textContent = "#" + button.getAttribute("data-ticket-id") + " - " + button.getAttribute("data-ticket-title");
                 });
             }
         });
