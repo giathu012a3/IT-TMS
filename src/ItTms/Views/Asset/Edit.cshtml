@@ -1,0 +1,109 @@
+@model AssetFormViewModel
+@{
+    ViewData["Title"] = $"Sửa thiết bị {Model.AssetTag}";
+    var users = ViewBag.Users as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
+}
+
+<div class="row justify-content-center py-2">
+    <div class="col-lg-8">
+        <div class="card p-4 p-md-5">
+            <div class="d-flex align-items-center mb-4">
+                <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm me-3">&larr;</a>
+                <h4 class="fw-bold mb-0">Cập nhật @Model.AssetTag</h4>
+            </div>
+
+            <form asp-action="Edit" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="Id" />
+                <input type="hidden" asp-for="AssetTag" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2 mb-3"></div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Mã tài sản</label>
+                        <input value="@Model.AssetTag" class="form-control font-monospace" disabled />
+                    </div>
+                    <div class="col-md-8">
+                        <label asp-for="Name" class="form-label small fw-semibold"></label>
+                        <input asp-for="Name" class="form-control" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label asp-for="Hostname" class="form-label small fw-semibold"></label>
+                        <input asp-for="Hostname" class="form-control font-monospace" />
+                        <span asp-validation-for="Hostname" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Type" class="form-label small fw-semibold"></label>
+                        <select asp-for="Type" class="form-select" asp-items="Html.GetEnumSelectList<AssetType>()"></select>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Status" class="form-label small fw-semibold"></label>
+                        <select asp-for="Status" class="form-select" asp-items="Html.GetEnumSelectList<AssetStatus>()"></select>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="Location" class="form-label small fw-semibold"></label>
+                        <input asp-for="Location" class="form-control" />
+                        <span asp-validation-for="Location" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="IpAddress" class="form-label small fw-semibold"></label>
+                        <input asp-for="IpAddress" class="form-control font-monospace" />
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3 align-items-center">
+                    <div class="col-md-6">
+                        <label asp-for="AssignedUserId" class="form-label small fw-semibold"></label>
+                        <select asp-for="AssignedUserId" id="assetAssignedUser" class="form-select">
+                            <option value="">-- Chưa bàn giao --</option>
+                            @foreach (var u in users)
+                            {
+                                <option value="@u.Id">@u.Display</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6 pt-md-4">
+                        <div class="form-check">
+                            <input asp-for="IsShared" id="assetIsShared" class="form-check-input" />
+                            <label asp-for="IsShared" class="form-check-label small"></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="Notes" class="form-label small fw-semibold"></label>
+                    <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary px-4">Hủy</a>
+                    <button type="submit" class="btn btn-primary px-4">Lưu thay đổi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const shared = document.getElementById("assetIsShared");
+            const userSel = document.getElementById("assetAssignedUser");
+            if (!shared || !userSel) return;
+            function sync() {
+                if (shared.checked) userSel.value = "";
+                userSel.disabled = shared.checked;
+            }
+            shared.addEventListener("change", sync);
+            sync();
+        })();
+    </script>
+}

@@ -1,0 +1,135 @@
+@model List<AssetListItemViewModel>
+@{
+    ViewData["Title"] = "Danh sách thiết bị";
+    bool canManage = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Leader);
+}
+
+<div class="row align-items-center mb-4">
+    <div class="col-md-8">
+        <h3 class="fw-bold mb-0">Thiết bị &amp; Tài sản IT</h3>
+    </div>
+    @if (canManage)
+    {
+        <div class="col-md-4 text-md-end mt-3 mt-md-0">
+            <a asp-action="Create" class="btn btn-primary">
+                <svg class="bi me-1" width="15" height="15"><use xlink:href="#plus-circle"/></svg>
+                Thêm thiết bị
+            </a>
+        </div>
+    }
+</div>
+
+<div class="card mb-4">
+    <div class="card-body p-4">
+        <form method="get" class="row g-3">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Từ khóa</label>
+                <input type="text" name="keyword" value="@ViewBag.CurrentKeyword" class="form-control" placeholder="Mã tài sản, hostname, IP, vị trí..." />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Loại thiết bị</label>
+                <select name="type" class="form-select">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var item in Html.GetEnumSelectList<AssetType>())
+                    {
+                        <option value="@item.Value" selected="@(ViewBag.CurrentType != null && ((int)ViewBag.CurrentType).ToString() == item.Value ? "selected" : null)">@item.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Tình trạng</label>
+                <select name="status" class="form-select">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var item in Html.GetEnumSelectList<AssetStatus>())
+                    {
+                        <option value="@item.Value" selected="@(ViewBag.CurrentStatus != null && ((int)ViewBag.CurrentStatus).ToString() == item.Value ? "selected" : null)">@item.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">Lọc</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Mã tài sản</th>
+                        <th>Thiết bị &amp; Hostname</th>
+                        <th>Loại</th>
+                        <th>IP / Vị trí</th>
+                        <th>Người dùng</th>
+                        <th>Tình trạng</th>
+                        <th>Sự cố</th>
+                        <th class="pe-4 text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="p-0 border-0">
+                                <section role="status" class="empty-state">
+                                    <span class="empty-state-icon">
+                                        <svg class="bi" width="20" height="20"><use xlink:href="#laptop"/></svg>
+                                    </span>
+                                    <h6 class="empty-state-title">Không tìm thấy thiết bị nào</h6>
+                                    <p class="empty-state-desc">Thử đổi từ khóa hoặc xóa bộ lọc để xem toàn bộ danh sách thiết bị IT.</p>
+                                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Xóa bộ lọc</a>
+                                </section>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in Model)
+                        {
+                            var statusBadge = item.Status switch
+                            {
+                                AssetStatus.InUse => "bg-success-subtle",
+                                AssetStatus.InStock => "bg-info",
+                                AssetStatus.InRepair => "bg-warning",
+                                _ => "bg-secondary-subtle"
+                            };
+                            <tr>
+                                <td class="ps-4 fw-bold font-monospace">@item.AssetTag</td>
+                                <td>
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="fw-semibold text-body text-decoration-none d-block">@item.Name</a>
+                                    <span class="small text-muted font-monospace">@item.Hostname</span>
+                                </td>
+                                <td><span class="badge bg-secondary-subtle">@item.Type.ToViLabel()</span></td>
+                                <td class="small">
+                                    <div>@item.Location</div>
+                                    @if (!string.IsNullOrEmpty(item.IpAddress))
+                                    {
+                                        <span class="text-muted font-monospace">@item.IpAddress</span>
+                                    }
+                                </td>
+                                <td class="small">
+                                    @if (item.IsShared)
+                                    {
+                                        <span class="badge bg-primary-subtle">Dùng chung</span>
+                                    }
+                                    else
+                                    {
+                                        @(item.AssignedUserName ?? (item.Status == AssetStatus.InStock ? "Trong kho" : "Chưa bàn giao"))
+                                    }
+                                </td>
+                                <td><span class="badge @statusBadge">@item.Status.ToViLabel()</span></td>
+                                <td class="num small">@item.LinkedTicketsCount</td>
+                                <td class="pe-4 text-end">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Chi tiết</a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

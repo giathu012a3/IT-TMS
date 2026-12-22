@@ -1,0 +1,107 @@
+@model AssetDetailsViewModel
+@{
+    ViewData["Title"] = $"Thiết bị {Model.Asset.AssetTag}";
+    bool canManage = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Leader);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm mb-2">&larr; Danh sách thiết bị</a>
+        <div class="d-flex align-items-center gap-2">
+            <h3 class="fw-bold mb-0">@Model.Asset.AssetTag · @Model.Asset.Name</h3>
+            <span class="badge bg-secondary-subtle">@Model.Asset.Status.ToViLabel()</span>
+        </div>
+    </div>
+    @if (canManage)
+    {
+        <a asp-action="Edit" asp-route-id="@Model.Asset.Id" class="btn btn-outline-secondary">Sửa thông tin</a>
+    }
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-3 border-bottom pb-2">Thông số thiết bị</h5>
+                <dl class="row mb-0 small g-2">
+                    <dt class="col-5 text-muted">Hostname</dt>
+                    <dd class="col-7 font-monospace">@Model.Asset.Hostname</dd>
+                    <dt class="col-5 text-muted">Loại</dt>
+                    <dd class="col-7">@Model.Asset.Type.ToViLabel()</dd>
+                    <dt class="col-5 text-muted">Địa chỉ IP</dt>
+                    <dd class="col-7 font-monospace">@(Model.Asset.IpAddress ?? "DHCP / Chưa gắn")</dd>
+                    <dt class="col-5 text-muted">Vị trí</dt>
+                    <dd class="col-7">@Model.Asset.Location</dd>
+                    <dt class="col-5 text-muted">Phụ trách</dt>
+                    <dd class="col-7">@(Model.Asset.IsShared ? "Thiết bị dùng chung" : (Model.Asset.AssignedUserName ?? (Model.Asset.Status == AssetStatus.InStock ? "Trong kho" : "Chưa bàn giao")))</dd>
+                    <dt class="col-5 text-muted">Cập nhật</dt>
+                    <dd class="col-7">@BusinessHoursSlaCalculator.ToVietnamTime(Model.UpdatedAt).ToString("dd/MM/yyyy HH:mm")</dd>
+                </dl>
+                @if (!string.IsNullOrEmpty(Model.Notes))
+                {
+                    <div class="mt-3 pt-3 border-top small">
+                        <div class="text-muted mb-1">Ghi chú cấu hình</div>
+                        <div>@Model.Notes</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header pt-4 px-4 pb-2 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0">Lịch sử sự cố liên quan (@Model.LinkedTickets.Count)</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">Mã</th>
+                                <th>Tiêu đề</th>
+                                <th>Người gửi</th>
+                                <th>Trạng thái</th>
+                                <th>Ngày gửi</th>
+                                <th class="pe-4 text-end">Chi tiết</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.LinkedTickets.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 text-muted">
+                                        Chưa có sự cố nào gắn với thiết bị này.
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var t in Model.LinkedTickets)
+                                {
+                                    <tr>
+                                        <td class="ps-4 fw-bold font-monospace text-muted">#@t.Id</td>
+                                        <td class="fw-semibold">@t.Title</td>
+                                        <td class="small">@t.CreatorName</td>
+                                        <td><span class="badge @t.StatusColorClass">@t.StatusLabel</span></td>
+                                        <td class="small text-muted">@BusinessHoursSlaCalculator.ToVietnamTime(t.CreatedAt).ToString("dd/MM/yyyy HH:mm")</td>
+                                        <td class="pe-4 text-end">
+                                            @if (User.IsInRole(RoleNames.Leader) || User.IsInRole(RoleNames.Admin))
+                                            {
+                                                <a asp-controller="Leader" asp-action="Details" asp-route-id="@t.Id" class="btn btn-sm btn-outline-secondary">Mở</a>
+                                            }
+                                            else
+                                            {
+                                                <a asp-controller="Staff" asp-action="Details" asp-route-id="@t.Id" class="btn btn-sm btn-outline-secondary">Mở</a>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
